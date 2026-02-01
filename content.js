@@ -6,6 +6,9 @@
   const DEBOUNCE_DELAY = 800;
   const MIN_LENGTH = 10;
 
+  let currentResults = null;
+  let activeInput = null;
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
   } else {
@@ -41,6 +44,12 @@
         }
       }
     }, { capture: true });
+
+    window.addEventListener('resize', () => {
+      if (activeInput && currentResults) {
+        showIndicator(activeInput, currentResults);
+      }
+    });
   }
 
   function isTextInput(element) {
@@ -115,10 +124,6 @@
     return input === node || input.contains(node);
   }
 
-  function getSelectedText() {
-    return window.getSelection().toString().trim();
-  }
-
   function getInputText(input) {
     if (input.isContentEditable) {
       return input.innerText || input.textContent || '';
@@ -130,6 +135,7 @@
     const text = getInputText(input);
     if (text.length < MIN_LENGTH) {
       hideSuggestions();
+      hideIndicator();
       return;
     }
     requestCheck(text, input);
@@ -143,29 +149,70 @@
         context: { paragraph: text }
       });
 
-      if (response.success) {
-        displaySuggestions(response.result, input);
-      } else {
-        console.error('Check failed:', response.error);
+      if (response.success && response.result) {
+        currentResults = response.result;
+        activeInput = input;
+        showIndicator(input, response.result);
       }
     } catch (error) {
-      console.error('Error requesting check:', error);
+      console.error('Error:', error);
+    }
+  }
+
+  function showIndicator(input, result) {
+    hideIndicator();
+
+    const totalIssues = (result.corrections?.length || 0) + 
+                        (result.vocabulary?.length || 0) + 
+                        (result.rephrasing?.length || 0);
+    if (totalIssues === 0) return;
+
+    const indicator = document.createElement('div');
+    indicator.id = 'ai-indicator';
+    indicator.className = 'ai-status-indicator has-errors';
+    indicator.textContent = totalIssues > 99 ? '99+' : totalIssues;
+    
+    positionIndicator(indicator, input);
+    
+    indicator.onclick = (e) => {
+      e.stopPropagation();
+      displaySuggestions(currentResults, input);
+    };
+
+    document.body.appendChild(indicator);
+  }
+
+  function positionIndicator(indicator, input) {
+    const rect = input.getBoundingClientRect();
+    const scrollX = window.scrollX || document.documentElement.scrollLeft;
+    const scrollY = window.scrollY || document.documentElement.scrollTop;
+    
+    indicator.style.top = (scrollY + rect.bottom - 12) + 'px';
+    indicator.style.left = (scrollX + rect.right - 12) + 'px';
+  }
+
+  function hideIndicator() {
+    const existing = document.getElementById('ai-indicator');
+    if (existing) {
+      existing.remove();
     }
   }
 
   function displaySuggestions(result, input) {
     hideSuggestions();
+    hideIndicator();
 
     if (!result || (!result.corrections?.length && !result.rephrasing?.length && !result.vocabulary?.length)) {
       return;
     }
 
     const container = createSuggestionContainer();
+    container.classList.add('show');
 
     const header = document.createElement('div');
     header.className = 'ai-popup-header';
     header.innerHTML = `
-      <span class="ai-header-title">AI Writing Assistant</span>
+      <span class="ai-header-title">Writing Intelligence</span>
       <button class="ai-close-btn" title="Close">✕</button>
     `;
     header.querySelector('.ai-close-btn').onclick = (e) => {
@@ -177,7 +224,6 @@
     const mainWrapper = document.createElement('div');
     mainWrapper.className = 'ai-main-wrapper';
 
-    // --- LEFT COLUMN: Corrections & Rephrasing ---
     const leftCol = document.createElement('div');
     leftCol.className = 'ai-col-left';
 
@@ -200,7 +246,6 @@
     }
     mainWrapper.appendChild(leftCol);
 
-    // --- RIGHT COLUMN: Vocabulary & Symbols ---
     if (result.vocabulary?.length > 0) {
       const rightCol = document.createElement('div');
       rightCol.className = 'ai-col-right';
@@ -216,10 +261,8 @@
         vocabCard.title = item.context;
         vocabCard.innerHTML = `
           <div class="vocab-symbol">${item.symbol}</div>
-          <div class="vocab-info">
-            <div class="vocab-original">${item.word}</div>
-            <div class="vocab-synonym">Try: <strong>${item.synonym}</strong></div>
-          </div>
+          <div class="vocab-original">${item.word}</div>
+          <div class="vocab-synonym">Try: <strong>${item.synonym}</strong></div>
         `;
         vocabCard.onclick = (e) => {
           e.stopPropagation();
@@ -231,7 +274,14 @@
     }
 
     container.appendChild(mainWrapper);
-    positionContainer(container, input);
+
+    const rect = input.getBoundingClientRect();
+    const scrollX = window.scrollX || document.documentElement.scrollLeft;
+    const scrollY = window.scrollY || document.documentElement.scrollTop;
+    
+    container.style.top = (scrollY + rect.bottom + 10) + 'px';
+    container.style.left = (scrollX + rect.right - 500) + 'px';
+
     document.body.appendChild(container);
   }
 
@@ -325,106 +375,30 @@
       const section = itemElement.parentElement;
       itemElement.remove();
       
-      if (section.querySelectorAll('.suggestion-item').length === 0) {
+      if (section.querySelectorAll('.suggestion-item, .vocab-card').length === 0) {
         section.remove();
       }
 
-      const remaining = document.querySelectorAll('.suggestion-item');
+      const remaining = document.querySelectorAll('.suggestion-item, .vocab-card');
+      
       if (remaining.length === 0) {
         hideSuggestions();
+        hideIndicator();
       } else {
+        const indicator = document.getElementById('ai-indicator');
+        if (indicator) {
+          indicator.textContent = remaining.length > 99 ? '99+' : remaining.length;
+        }
         const popup = document.getElementById('ai-writing-assistant-popup');
-        positionContainer(popup, input);
+        if (popup) {
+          const rect = input.getBoundingClientRect();
+          const scrollX = window.scrollX || document.documentElement.scrollLeft;
+          const scrollY = window.scrollY || document.documentElement.scrollTop;
+          popup.style.top = (scrollY + rect.bottom + 10) + 'px';
+          popup.style.left = (scrollX + rect.right - 500) + 'px';
+        }
       }
     }, 200);
-  }
-
-  function positionContainer(container, input) {
-    const rect = input.getBoundingClientRect();
-    const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
-    const scrollLeft = window.pageXOffset || document.documentElement.scrollLeft;
-
-    let top, left;
-
-    if (input.isContentEditable) {
-      const selection = window.getSelection();
-      if (selection.rangeCount > 0) {
-        const range = selection.getRangeAt(0);
-        const rangeRect = range.getBoundingClientRect();
-        top = rangeRect.bottom + scrollTop;
-        left = rangeRect.left + scrollLeft;
-      } else {
-        top = rect.bottom + scrollTop + 5;
-        left = rect.left + scrollLeft;
-      }
-    } else {
-      const coords = getCaretCoordinates(input, input.selectionStart);
-      top = rect.top + coords.top + scrollTop + 20;
-      left = rect.left + coords.left + scrollLeft;
-    }
-
-    container.style.maxWidth = (rect.width + 100) + 'px';
-    
-    const popupHeight = 250;
-    const spaceBelow = window.innerHeight - (top - scrollTop);
-    
-    if (spaceBelow < popupHeight && (top - scrollTop) > popupHeight) {
-      top = top - popupHeight - 30; 
-      container.classList.add('position-above');
-    } else {
-      container.classList.remove('position-above');
-    }
-    
-    const padding = 20;
-    if (left + 450 > window.innerWidth) {
-      left = window.innerWidth - 470;
-    }
-    left = Math.max(padding, left);
-    
-    container.style.top = top + 'px';
-    container.style.left = left + 'px';
-  }
-
-  function getCaretCoordinates(element, position) {
-    const properties = [
-      'direction', 'boxSizing', 'width', 'height', 'overflowX', 'overflowY',
-      'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth',
-      'borderStyle', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
-      'fontStyle', 'fontVariant', 'fontWeight', 'fontStretch', 'fontSize',
-      'fontSizeAdjust', 'lineHeight', 'fontFamily', 'textAlign', 'textTransform',
-      'textIndent', 'textDecoration', 'letterSpacing', 'wordSpacing', 'tabSize', 'MozTabSize'
-    ];
-
-    const div = document.createElement('div');
-    div.id = 'input-textarea-caret-position-mirror-div';
-    document.body.appendChild(div);
-
-    const style = div.style;
-    const computed = window.getComputedStyle(element);
-
-    style.whiteSpace = 'pre-wrap';
-    style.wordWrap = 'break-word';
-    style.position = 'absolute';
-    style.visibility = 'hidden';
-
-    properties.forEach(prop => {
-      style[prop] = computed[prop];
-    });
-
-    div.textContent = element.value.substring(0, position);
-    
-    const span = document.createElement('span');
-    span.textContent = element.value.substring(position) || '.';
-    div.appendChild(span);
-
-    const coordinates = {
-      top: span.offsetTop + parseInt(computed['borderTopWidth']),
-      left: span.offsetLeft + parseInt(computed['borderLeftWidth']),
-      lineHeight: parseInt(computed['lineHeight'])
-    };
-
-    document.body.removeChild(div);
-    return coordinates;
   }
 
   function hideSuggestions() {
@@ -432,12 +406,6 @@
     if (existing) {
       existing.remove();
     }
-  }
-
-  function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
   }
 
 })();
