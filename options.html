@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Writing Assistant - Settings</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      max-width: 800px;
+      margin: 40px auto;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+    
+    .container {
+      background: white;
+      padding: 30px;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+    
+    h1 {
+      color: #333;
+      margin-top: 0;
+      font-size: 24px;
+    }
+    
+    h2 {
+      color: #555;
+      font-size: 18px;
+      margin-top: 24px;
+      margin-bottom: 12px;
+    }
+    
+    .form-group {
+      margin-bottom: 20px;
+    }
+    
+    label {
+      display: block;
+      font-weight: 500;
+      color: #333;
+      margin-bottom: 8px;
+    }
+    
+    input[type="text"],
+    input[type="password"],
+    select {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 14px;
+      box-sizing: border-box;
+    }
+    
+    input[type="range"] {
+      width: 100%;
+      margin-top: 8px;
+    }
+    
+    .range-value {
+      display: inline-block;
+      margin-left: 10px;
+      font-weight: 500;
+      color: #2563eb;
+    }
+    
+    button {
+      background: #2563eb;
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    
+    button:hover {
+      background: #1d4ed8;
+    }
+    
+    button:active {
+      transform: translateY(1px);
+    }
+    
+    .info {
+      background: #e0f2fe;
+      border-left: 4px solid #0284c7;
+      padding: 12px;
+      margin: 16px 0;
+      border-radius: 4px;
+      font-size: 13px;
+      color: #0c4a6e;
+    }
+    
+    .success {
+      background: #dcfce7;
+      color: #166534;
+      padding: 12px;
+      border-radius: 6px;
+      margin-top: 16px;
+      display: none;
+    }
+    
+    .success.show {
+      display: block;
+    }
+    
+    .note {
+      font-size: 12px;
+      color: #666;
+      margin-top: 6px;
+    }
+    
+    .api-key-input {
+      position: relative;
+    }
+    
+    .toggle-visibility {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      color: #666;
+      cursor: pointer;
+      padding: 4px 8px;
+      font-size: 12px;
+    }
+    
+    .toggle-visibility:hover {
+      color: #333;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🤖 AI Writing Assistant Settings</h1>
+    
+    <div class="info">
+      <strong>Get your OpenRouter API key:</strong> Visit <a href="https://openrouter.ai/keys" target="_blank">https://openrouter.ai/keys</a> to generate your API key.
+    </div>
+    
+    <form id="settingsForm">
+      <h2>API Configuration</h2>
+      
+      <div class="form-group">
+        <label for="apiKey">OpenRouter API Key</label>
+        <div class="api-key-input">
+          <input type="password" id="apiKey" placeholder="sk-or-v1-..." required>
+          <button type="button" class="toggle-visibility" id="toggleApiKey">Show</button>
+        </div>
+        <p class="note">Your API key is stored locally in your browser and never sent anywhere except OpenRouter.</p>
+      </div>
+      
+      <div class="form-group">
+        <label for="model">AI Model</label>
+        <select id="model">
+          <option value="openai/gpt-4o-mini">OpenAI GPT-4o Mini (Fast & Affordable)</option>
+          <option value="openai/gpt-4o">OpenAI GPT-4o (Best Quality)</option>
+          <option value="anthropic/claude-3-haiku">Anthropic Claude 3 Haiku (Fast)</option>
+          <option value="anthropic/claude-3-sonnet">Anthropic Claude 3 Sonnet (Balanced)</option>
+          <option value="anthropic/claude-3-opus">Anthropic Claude 3 Opus (Best Quality)</option>
+          <option value="google/gemini-flash">Google Gemini Flash (Fast)</option>
+          <option value="google/gemini-pro">Google Gemini Pro (Balanced)</option>
+          <option value="meta-llama/llama-3.1-8b">Meta Llama 3.1 8B (Fast & Free-ish)</option>
+          <option value="meta-llama/llama-3.1-70b">Meta Llama 3.1 70B (Better Quality)</option>
+          <option value="z-ai/glm-4.5-air">GLM-4.5-Air (Free)<option>
+          <option value="deepseek/deepseek-r1-0528">DeepSeek R1 (Free)<option>
+          <option value="nvidia/nemotron-3-nano-30b-a3b">NVIDIA Nemotron 3 Nano 30B A3B (Free)<option>
+          <option value="openai/gpt-oss-120b">gpt-oss-120b (Free)<option>
+          <option value="google/gemma-3-27b-it">Gemma 3 (Free)<option>
+          <option value="openai/gpt-oss-20b">gpt-oss-20b (Free)<option>
+        </select>
+        <p class="note">Choose a model based on your preference for speed vs quality. Check OpenRouter for current pricing.</p>
+      </div>
+      
+      <div class="form-group">
+        <label for="temperature">Temperature (Creativity): <span class="range-value" id="tempValue">0.3</span></label>
+        <input type="range" id="temperature" min="0" max="2" step="0.1" value="0.3">
+        <p class="note">Lower = more focused and consistent. Higher = more creative and varied.</p>
+      </div>
+      
+      <h2>Behavior Settings</h2>
+      
+      <div class="form-group">
+        <label for="debounceDelay">Check Delay (ms): <span class="range-value" id="debounceValue">800</span></label>
+        <input type="range" id="debounceDelay" min="300" max="3000" step="100" value="800">
+        <p class="note">How long to wait after typing stops before checking. Higher = fewer API calls.</p>
+      </div>
+      
+      <div class="form-group">
+        <label for="minLength">Minimum Text Length (characters): <span class="range-value" id="lengthValue">10</span></label>
+        <input type="range" id="minLength" min="5" max="50" step="1" value="10">
+        <p class="note">Minimum characters before checking text.</p>
+      </div>
+      
+      <button type="submit">Save Settings</button>
+      
+      <div class="success" id="successMessage">
+        ✅ Settings saved successfully!
+      </div>
+    </form>
+  </div>
+  
+  <script src="options.js"></script>
+</body>
+</html>
