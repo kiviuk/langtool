@@ -5,15 +5,15 @@
   border: 1px solid #ccc;
   border-radius: 8px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  max-height: 400px;
+  max-height: 300px;
   overflow-y: auto;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  font-size: 14px;
+  font-family: inherit;
+  font-size: 11px;
   color: #333;
 }
 
 .suggestion-section {
-  padding: 12px;
+  padding: 6px;
   border-bottom: 1px solid #eee;
 }
 
@@ -23,16 +23,16 @@
 
 .section-title {
   font-weight: 600;
-  font-size: 12px;
+  font-size: 10px;
   text-transform: uppercase;
   color: #666;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
   letter-spacing: 0.5px;
 }
 
 .suggestion-item {
-  padding: 8px;
-  margin: 4px 0;
+  padding: 5px;
+  margin: 2px 0;
   background: #f9f9f9;
   border-radius: 4px;
   cursor: pointer;
@@ -45,8 +45,8 @@
 }
 
 .suggestion-header {
-  font-size: 14px;
-  margin-bottom: 4px;
+  font-size: 11px;
+  margin-bottom: 3px;
 }
 
 .original {
@@ -56,7 +56,7 @@
 
 .arrow {
   color: #666;
-  margin: 0 8px;
+  margin: 0 5px;
 }
 
 .suggestion {
@@ -65,18 +65,18 @@
 }
 
 .explanation {
-  font-size: 12px;
+  font-size: 10px;
   color: #666;
-  margin-top: 4px;
+  margin-top: 3px;
   font-style: italic;
 }
 
 .type-badge {
   position: absolute;
-  top: 8px;
-  right: 8px;
-  font-size: 10px;
-  padding: 2px 6px;
+  top: 5px;
+  right: 5px;
+  font-size: 8px;
+  padding: 2px 5px;
   border-radius: 3px;
   text-transform: uppercase;
   font-weight: 600;
@@ -107,9 +107,9 @@
 }
 
 .original-text {
-  font-size: 13px;
+  font-size: 10px;
   color: #666;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
   font-style: italic;
 }
 
@@ -120,8 +120,8 @@
 }
 
 .alternatives-list li {
-  padding: 6px 8px;
-  margin: 2px 0;
+  padding: 4px 6px;
+  margin: 1px 0;
   background: white;
   border-radius: 3px;
   cursor: pointer;
@@ -138,19 +138,91 @@
 }
 
 .ai-writing-suggestions::-webkit-scrollbar {
-  width: 6px;
+  width: 4px;
 }
 
 .ai-writing-suggestions::-webkit-scrollbar-track {
   background: #f1f1f1;
-  border-radius: 3px;
+  border-radius: 2px;
 }
 
 .ai-writing-suggestions::-webkit-scrollbar-thumb {
   background: #888;
-  border-radius: 3px;
+  border-radius: 2px;
 }
 
 .ai-writing-suggestions::-webkit-scrollbar-thumb:hover {
   background: #555;
+}
+
+@media (prefers-color-scheme: dark) {
+  .ai-writing-suggestions {
+    background: #1e1e1e;
+    border-color: #444;
+    color: #e0e0e0;
+  }
+
+  .suggestion-section {
+    border-bottom-color: #333;
+  }
+
+  .section-title {
+    color: #999;
+  }
+
+  .suggestion-item {
+    background: #2d2d2d;
+  }
+
+  .suggestion-item:hover {
+    background: #3b3b3b;
+  }
+
+  .original {
+    color: #777;
+  }
+
+  .arrow {
+    color: #999;
+  }
+
+  .suggestion {
+    color: #60a5fa;
+  }
+
+  .explanation {
+    color: #999;
+  }
+
+  .rephrase-item {
+    background: #1a2f1a;
+  }
+
+  .original-text {
+    color: #999;
+  }
+
+  .alternatives-list li {
+    background: #2d2d2d;
+  }
+
+  .alternatives-list li:hover {
+    background: #1e3a1e;
+  }
+
+  .alternative {
+    color: #4ade80;
+  }
+
+  .ai-writing-suggestions::-webkit-scrollbar-track {
+    background: #2d2d2d;
+  }
+
+  .ai-writing-suggestions::-webkit-scrollbar-thumb {
+    background: #666;
+  }
+
+  .ai-writing-suggestions::-webkit-scrollbar-thumb:hover {
+    background: #888;
+  }
 }

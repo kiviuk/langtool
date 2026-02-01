@@ -54,10 +54,11 @@ async function checkTextWithAI(text, context = {}) {
 3. Better phrasing suggestions
 4. Tone adjustments
 5. Don't suggest changes that alter the original meaning.
-6. Don't sound like a Lawyer or academic or use overly formal language.
-7. It is 2026 avoid outdated language or references.
+6. Don't sound like a lawyer, academic, or use overly formal language.
+7. It is 2026 - avoid outdated language or references.
 
-Respond with a JSON object in this exact format:
+IMPORTANT: Respond ONLY with valid JSON. Do NOT include any explanatory text before or after the JSON.
+Your response must match this EXACT format:
 {
   "corrections": [
     {
@@ -77,16 +78,29 @@ Respond with a JSON object in this exact format:
   "general_tips": ["tip 1", "tip 2"]
 }
 
-Only include items that genuinely need improvement. If the text is good, return empty arrays. Be concise and helpful.`;
+Only include items that genuinely need improvement. If the text is good, return empty arrays. Be concise and helpful.
+Ensure all strings are properly escaped with double quotes and commas are placed correctly between array items and object properties.`;
 
   const userPrompt = `Please review this text and provide suggestions:
 
 """${text}"""
 
 ${context.sentence ? `This is part of a larger sentence: "${context.sentence}"` : ''}
-${context.paragraph ? `Full paragraph context: "${context.paragraph}"` : ''}`;
+${context.paragraph ? `Full paragraph context: "${context.paragraph}"` : ''}
+
+Respond with JSON only.`;
 
   try {
+    const requestBody = {
+      model: model,
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userPrompt }
+      ],
+      temperature: temperature,
+      max_tokens: 1000
+    };
+
     const response = await fetch(OPENROUTER_API_URL, {
       method: 'POST',
       headers: {
@@ -95,16 +109,7 @@ ${context.paragraph ? `Full paragraph context: "${context.paragraph}"` : ''}`;
         'HTTP-Referer': 'https://localhost',
         'X-Title': 'AI Writing Assistant'
       },
-      body: JSON.stringify({
-        model: model,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt }
-        ],
-        temperature: temperature,
-        max_tokens: 1000,
-        response_format: { type: 'json_object' }
-      })
+      body: JSON.stringify(requestBody)
     });
 
     if (!response.ok) {
@@ -119,18 +124,7 @@ ${context.paragraph ? `Full paragraph context: "${context.paragraph}"` : ''}`;
       throw new Error('Empty response from API');
     }
 
-    let result;
-    try {
-      result = JSON.parse(content);
-    } catch (e) {
-      // If JSON parsing fails, try to extract JSON from the response
-      const jsonMatch = content.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        result = JSON.parse(jsonMatch[0]);
-      } else {
-        throw new Error('Could not parse AI response');
-      }
-    }
+    const result = parseAIResponse(content);
 
     // Validate result structure
     result.corrections = result.corrections || [];
@@ -144,5 +138,98 @@ ${context.paragraph ? `Full paragraph context: "${context.paragraph}"` : ''}`;
   } catch (error) {
     console.error('OpenRouter API Error:', error);
     throw error;
+  }
+}
+
+function parseAIResponse(content) {
+  let result;
+
+  // Method 1: Try direct JSON parsing
+  try {
+    result = JSON.parse(content);
+    return result;
+  } catch (e) {
+    console.log('Direct JSON parse failed, attempting extraction...');
+  }
+
+  // Method 2: Extract JSON from markdown code blocks
+  const markdownJsonMatch = content.match(/```(?:json)?\s*([\s\S]*?)```/);
+  if (markdownJsonMatch) {
+    try {
+      result = JSON.parse(markdownJsonMatch[1].trim());
+      return result;
+    } catch (e) {
+      console.log('Markdown JSON extraction failed');
+    }
+  }
+
+  // Method 3: Find first complete JSON object
+  const jsonMatch = content.match(/\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}/);
+  if (jsonMatch) {
+    try {
+      result = JSON.parse(jsonMatch[0]);
+      return result;
+    } catch (e) {
+      console.log('Simple JSON extraction failed');
+    }
+  }
+
+  // Method 4: Try to fix common JSON errors
+  const fixedJson = attemptJsonFix(content);
+  if (fixedJson) {
+    return fixedJson;
+  }
+
+  // Method 5: Fallback to empty result
+  console.warn('Could not parse AI response, returning empty result');
+  return {
+    corrections: [],
+    rephrasing: [],
+    general_tips: []
+  };
+}
+
+function attemptJsonFix(content) {
+  // Remove any non-JSON content before and after the JSON
+  let cleanContent = content.trim();
+
+  // Remove common prefixes
+  const prefixes = ['```json', '```', 'Here is the response:', 'Response:', 'Result:'];
+  prefixes.forEach(prefix => {
+    if (cleanContent.startsWith(prefix)) {
+      cleanContent = cleanContent.substring(prefix.length).trim();
+    }
+  });
+
+  // Remove common suffixes
+  const suffixes = ['```', 'End of response'];
+  suffixes.forEach(suffix => {
+    if (cleanContent.endsWith(suffix)) {
+      cleanContent = cleanContent.substring(0, cleanContent.length - suffix.length).trim();
+    }
+  });
+
+  // Try to find the JSON object boundaries
+  const firstBrace = cleanContent.indexOf('{');
+  const lastBrace = cleanContent.lastIndexOf('}');
+
+  if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+    cleanContent = cleanContent.substring(firstBrace, lastBrace + 1);
+  }
+
+  // Fix trailing commas in arrays and objects
+  cleanContent = cleanContent
+    .replace(/,\s*}/g, '}')
+    .replace(/,\s*]/g, ']')
+    .replace(/"\s*,\s*"/g, '", "')
+    .replace(/\[\s*,/g, '[');
+
+  try {
+    const result = JSON.parse(cleanContent);
+    console.log('Successfully fixed and parsed JSON');
+    return result;
+  } catch (e) {
+    console.log('JSON fix attempt failed:', e.message);
+    return null;
   }
 }

@@ -56,6 +56,32 @@
     input.addEventListener('blur', () => {
       setTimeout(() => hideSuggestions(), 200);
     });
+
+    // Check selected text immediately on mouseup
+    input.addEventListener('mouseup', () => {
+      const selectedText = getSelectedText(input);
+      if (selectedText.length >= MIN_LENGTH) {
+        requestCheck(selectedText, input);
+      }
+    });
+
+    // Check entire text on double-click
+    input.addEventListener('dblclick', () => {
+      const text = getInputText(input);
+      if (text.length >= MIN_LENGTH) {
+        requestCheck(text, input);
+      }
+    });
+  }
+
+  function getSelectedText(input) {
+    if (input.isContentEditable) {
+      const selection = window.getSelection();
+      if (selection.rangeCount > 0) {
+        return selection.toString().trim();
+      }
+    }
+    return input.value.substring(input.selectionStart || 0, input.selectionEnd || input.value.length).trim();
   }
 
   function getInputText(input) {
