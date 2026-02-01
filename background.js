@@ -7,16 +7,6 @@ const OPENROUTER_API_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const recentChecks = new Map();
 const CACHE_DURATION = 60000; // 60 seconds
 
-// Clean up old cache entries periodically
-setInterval(() => {
-  const now = Date.now();
-  for (const [key, value] of recentChecks.entries()) {
-    if (now - value.timestamp > CACHE_DURATION) {
-      recentChecks.delete(key);
-    }
-  }
-}, 60000);
-
 // Handle messages from content scripts
 browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === 'CHECK_TEXT') {
@@ -38,6 +28,14 @@ async function checkTextWithAI(text, context = {}) {
   const cached = recentChecks.get(cacheKey);
   if (cached && (Date.now() - cached.timestamp) < CACHE_DURATION) {
     return cached.result;
+  }
+
+  // Clean up expired cache entries
+  const now = Date.now();
+  for (const [key, value] of recentChecks.entries()) {
+    if (now - value.timestamp > CACHE_DURATION) {
+      recentChecks.delete(key);
+    }
   }
 
   // Get API key from storage

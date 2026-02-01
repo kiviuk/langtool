@@ -1,19 +1,71 @@
 .ai-writing-suggestions {
   position: absolute;
   z-index: 2147483647;
+  width: 300px;
   background: white;
-  border: 1px solid #ccc;
   border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  max-height: 300px;
-  overflow-y: auto;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(0,0,0,0.1);
   font-family: inherit;
   font-size: 11px;
   color: #333;
+  display: flex;
+  flex-direction: column;
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+.ai-writing-suggestions::before {
+  content: '';
+  position: absolute;
+  left: 20px;
+  top: -8px;
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+  border-bottom: 8px solid white;
+}
+
+.ai-writing-suggestions.position-above::before {
+  top: auto;
+  bottom: -8px;
+  border-bottom: none;
+  border-top: 8px solid white;
+}
+
+.ai-popup-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  cursor: default;
+}
+
+.ai-header-title {
+  font-size: 10px;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.ai-close-btn {
+  background: none;
+  border: none;
+  color: #94a3b8;
+  font-size: 16px;
+  cursor: pointer;
+  padding: 0 4px;
+  line-height: 1;
+}
+
+.ai-close-btn:hover {
+  color: #ef4444;
 }
 
 .suggestion-section {
-  padding: 6px;
+  padding: 8px 12px;
   border-bottom: 1px solid #eee;
 }
 
@@ -36,12 +88,17 @@
   background: #f9f9f9;
   border-radius: 4px;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: background 0.2s, opacity 0.2s, transform 0.2s;
   position: relative;
 }
 
 .suggestion-item:hover {
   background: #e8f4ff;
+}
+
+.suggestion-item.removing {
+  opacity: 0;
+  transform: translateX(10px);
 }
 
 .suggestion-header {
@@ -160,6 +217,15 @@
     background: #1e1e1e;
     border-color: #444;
     color: #e0e0e0;
+  }
+
+  .ai-popup-header {
+    background: #2d2d2d;
+    border-bottom-color: #444;
+  }
+
+  .ai-header-title {
+    color: #999;
   }
 
   .suggestion-section {
