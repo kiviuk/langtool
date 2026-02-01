@@ -25,14 +25,12 @@
       subtree: true
     });
 
-    // Document-level mouseup listener as backup (catches all selections)
     document.addEventListener('mouseup', (e) => {
       const selection = window.getSelection();
       const selectedText = selection.toString().trim();
       const target = e.target;
       
       if (selectedText.length >= MIN_LENGTH && isInTextInput(target)) {
-        // Find the actual input element
         let input = target;
         while (input && !isTextInput(input)) {
           input = input.parentElement;
@@ -56,7 +54,6 @@
   }
 
   function isInTextInput(element) {
-    // Check if element or any parent is a text input
     let current = element;
     while (current && current !== document.body) {
       if (isTextInput(current)) {
@@ -88,7 +85,6 @@
       setTimeout(() => hideSuggestions(), 200);
     });
 
-    // Check selected text immediately on mouseup (capture phase to beat site handlers)
     input.addEventListener('mouseup', (e) => {
       const selection = window.getSelection();
       const selectedText = selection.toString().trim();
@@ -98,7 +94,6 @@
       }
     }, { capture: true });
 
-    // Check entire text on double-click (capture phase)
     input.addEventListener('dblclick', () => {
       const text = getInputText(input);
       if (text.length >= MIN_LENGTH) {
@@ -161,7 +156,7 @@
   function displaySuggestions(result, input) {
     hideSuggestions();
 
-    if (!result || (!result.corrections?.length && !result.rephrasing?.length)) {
+    if (!result || (!result.corrections?.length && !result.rephrasing?.length && !result.vocabulary?.length)) {
       return;
     }
 
@@ -179,29 +174,63 @@
     };
     container.appendChild(header);
 
-    const scrollArea = document.createElement('div');
-    scrollArea.style.overflowY = 'auto';
-    scrollArea.style.maxHeight = '300px';
+    const mainWrapper = document.createElement('div');
+    mainWrapper.className = 'ai-main-wrapper';
+
+    // --- LEFT COLUMN: Corrections & Rephrasing ---
+    const leftCol = document.createElement('div');
+    leftCol.className = 'ai-col-left';
 
     if (result.corrections?.length > 0) {
-      const correctionsSection = createSection('Corrections');
+      const correctionsSection = createSection('Fixes');
       result.corrections.forEach(correction => {
         const item = createCorrectionItem(correction, input);
         correctionsSection.appendChild(item);
       });
-      scrollArea.appendChild(correctionsSection);
+      leftCol.appendChild(correctionsSection);
     }
 
     if (result.rephrasing?.length > 0) {
-      const rephraseSection = createSection('Rephrasing Suggestions');
+      const rephraseSection = createSection('Rephrase');
       result.rephrasing.forEach(rephrase => {
         const item = createRephraseItem(rephrase, input);
         rephraseSection.appendChild(item);
       });
-      scrollArea.appendChild(rephraseSection);
+      leftCol.appendChild(rephraseSection);
+    }
+    mainWrapper.appendChild(leftCol);
+
+    // --- RIGHT COLUMN: Vocabulary & Symbols ---
+    if (result.vocabulary?.length > 0) {
+      const rightCol = document.createElement('div');
+      rightCol.className = 'ai-col-right';
+      
+      const vocabTitle = document.createElement('div');
+      vocabTitle.className = 'section-title';
+      vocabTitle.textContent = 'Insights';
+      rightCol.appendChild(vocabTitle);
+
+      result.vocabulary.forEach(item => {
+        const vocabCard = document.createElement('div');
+        vocabCard.className = 'vocab-card';
+        vocabCard.title = item.context;
+        vocabCard.innerHTML = `
+          <div class="vocab-symbol">${item.symbol}</div>
+          <div class="vocab-info">
+            <div class="vocab-original">${item.word}</div>
+            <div class="vocab-synonym">Try: <strong>${item.synonym}</strong></div>
+          </div>
+        `;
+        vocabCard.onclick = (e) => {
+          e.stopPropagation();
+          applyCorrection(input, item.word, item.synonym, vocabCard);
+        };
+        rightCol.appendChild(vocabCard);
+      });
+      mainWrapper.appendChild(rightCol);
     }
 
-    container.appendChild(scrollArea);
+    container.appendChild(mainWrapper);
     positionContainer(container, input);
     document.body.appendChild(container);
   }
@@ -347,8 +376,8 @@
     }
     
     const padding = 20;
-    if (left + 300 > window.innerWidth) {
-      left = window.innerWidth - 320;
+    if (left + 450 > window.innerWidth) {
+      left = window.innerWidth - 470;
     }
     left = Math.max(padding, left);
     

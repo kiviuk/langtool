@@ -46,38 +46,57 @@ async function checkTextWithAI(text, context = {}) {
     throw new Error('OpenRouter API key not configured. Please add it in extension settings.');
   }
 
-  const systemPrompt = `You are a helpful writing assistant. Analyze the provided text for:
-1. Grammar and spelling errors
-2. Clarity improvements
-3. Better phrasing suggestions
-4. Tone adjustments
-5. Don't suggest changes that alter the original meaning.
-6. Don't sound like a lawyer, academic, or use overly formal language.
-7. It is 2026 - avoid outdated language or references.
-
-IMPORTANT: Respond ONLY with valid JSON. Do NOT include any explanatory text before or after the JSON.
-Your response must match this EXACT format:
-{
-  "corrections": [
-    {
-      "original": "text with error",
-      "suggestion": "corrected text",
-      "explanation": "why this is better",
-      "type": "grammar|spelling|style|clarity"
-    }
-  ],
-  "rephrasing": [
-    {
-      "original": "original sentence",
-      "alternatives": ["better version 1", "better version 2"],
-      "context": "brief explanation"
-    }
-  ],
-  "general_tips": ["tip 1", "tip 2"]
-}
-
-Only include items that genuinely need improvement. If the text is good, return empty arrays. Be concise and helpful.
-Ensure all strings are properly escaped with double quotes and commas are placed correctly between array items and object properties.`;
+const systemPrompt = `You are a helpful writing assistant. Analyze the provided text for:
+  1. Grammar and spelling errors
+  2. Clarity improvements
+  3. Better phrasing suggestions
+  4. Tone adjustments
+  5. Don't suggest changes that alter the original meaning.
+  6. Don't sound like a lawyer, academic, or use overly formal language.
+  7. It is 2026 - avoid outdated language or references.
+  8. Vocabulary Insights: Identify complex or "fancy" words and suggest simpler synonyms with emojis. For each word, provide:
+     - "word": the original word
+     - "synonym": a simpler alternative
+     - "symbol": an emoji representing the word's "vibe" or category
+     - "context": a brief explanation of why the synonym is appropriate.
+  
+  IMPORTANT: Respond ONLY with valid JSON. Do NOT include any explanatory text before or after the JSON.
+  Your response must match this EXACT format:
+  {
+    "corrections": [
+      {
+        "original": "text with error",
+        "suggestion": "corrected text",
+        "explanation": "why this is better",
+        "type": "grammar|spelling|style|clarity"
+      }
+    ],
+    "rephrasing": [
+      {
+        "original": "original sentence",
+        "alternatives": ["better version 1", "better version 2"],
+        "context": "brief explanation"
+      }
+    ],
+    "vocabulary": [
+      {
+        "word": "utilize",
+        "synonym": "use",
+        "symbol": "🛠️",
+        "context": "Simpler and more direct."
+      },
+      {
+        "word": "consequently",
+        "synonym": "so",
+        "symbol": "🔗",
+        "context": "A casual way to show cause/effect."
+      }
+    ],
+    "general_tips": ["..."]
+  }
+  
+  Only include items that genuinely need improvement. If the text is good, return empty arrays. Be concise and helpful.
+  Ensure all strings are properly escaped with double quotes and commas are placed correctly between array items and object properties.`;
 
   const userPrompt = `Please review this text and provide suggestions:
 
