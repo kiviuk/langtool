@@ -12,6 +12,7 @@
   let isChecking = false;
   let isDragging = false;
   let dragX = 0, dragY = 0;
+  let savedDashboardPosition = null;
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
@@ -76,6 +77,7 @@
       const popup = document.getElementById('ai-writing-assistant-popup');
       if (!popup) return;
 
+      popup.classList.add('dragging');
       popup.setAttribute('data-dragged', 'true');
       popup.style.left = (e.clientX - dragX) + 'px';
       popup.style.top = (e.clientY - dragY) + 'px';
@@ -84,6 +86,17 @@
     });
 
     document.addEventListener('mouseup', () => {
+      if (isDragging) {
+        const popup = document.getElementById('ai-writing-assistant-popup');
+        if (popup) {
+          const rect = popup.getBoundingClientRect();
+          const safePos = clampPosition(rect.top, rect.left, rect.width, rect.height);
+          popup.style.top = safePos.top;
+          popup.style.left = safePos.left;
+          savedDashboardPosition = safePos;
+          popup.setAttribute('data-dragged', 'true');
+        }
+      }
       isDragging = false;
       document.body.style.userSelect = '';
     });
@@ -245,10 +258,30 @@
     indicator.onclick = (e) => {
       e.preventDefault();
       e.stopPropagation();
-      if (isDashboardOpen) {
+      if (e.shiftKey) {
+        savedDashboardPosition = null;
+        const popup = document.getElementById('ai-writing-assistant-popup');
+        if (popup) {
+          popup.setAttribute('data-dragged', 'false');
+        }
+        if (isDashboardOpen && activeInput) {
+          positionDashboard(popup, activeInput);
+        }
+      } else if (isDashboardOpen) {
         hideSuggestions();
       } else {
         displaySuggestions(currentResults, input);
+      }
+    };
+
+    indicator.ondblclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      savedDashboardPosition = null;
+      const popup = document.getElementById('ai-writing-assistant-popup');
+      if (popup) {
+        popup.removeAttribute('data-dragged');
+        positionDashboard(popup, input);
       }
     };
 
@@ -385,8 +418,38 @@
     renderDashboardContent(result, input);
   }
 
+  function clampPosition(top, left, width, height) {
+    const margin = 20;
+    const headerHeight = 40;
+    
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+
+    let safeLeft = Math.max(50 - width, Math.min(left, viewportWidth - 50));
+    let safeTop = Math.max(0, Math.min(top, viewportHeight - headerHeight));
+
+    return {
+      top: safeTop + 'px',
+      left: safeLeft + 'px'
+    };
+  }
+
   function positionDashboard(popup, input) {
-    if (popup.getAttribute('data-dragged') === 'true') return;
+    const popupWidth = 500;
+    const popupHeight = 400;
+
+    if (savedDashboardPosition) {
+      const validated = clampPosition(
+        parseInt(savedDashboardPosition.top),
+        parseInt(savedDashboardPosition.left),
+        popupWidth,
+        popupHeight
+      );
+      popup.style.top = validated.top;
+      popup.style.left = validated.left;
+      popup.setAttribute('data-dragged', 'true');
+      return;
+    }
 
     const scrollX = window.scrollX || document.documentElement.scrollLeft;
     const scrollY = window.scrollY || document.documentElement.scrollTop;
@@ -417,9 +480,6 @@
       anchorLeft = rect.left + caret.left + scrollX;
       lineHeight = caret.lineHeight || 20;
     }
-
-    const popupWidth = 500;
-    const popupHeight = 400;
     
     let left = anchorLeft - (popupWidth / 2);
     let top = anchorTop + 15;
@@ -641,6 +701,7 @@
       existing.remove();
     }
     isDashboardOpen = false;
+    hideIndicator();
   }
 
 })();
