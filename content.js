@@ -6,6 +6,7 @@
   const DEBOUNCE_DELAY = 800;
   const MIN_LENGTH = 10;
 
+  let isDashboardOpen = false;
   let currentResults = null;
   let activeInput = null;
 
@@ -26,6 +27,12 @@
     observer.observe(document.body, {
       childList: true,
       subtree: true
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && isDashboardOpen) {
+        hideSuggestions();
+      }
     });
 
     document.addEventListener('mouseup', (e) => {
@@ -91,7 +98,11 @@
     });
 
     input.addEventListener('blur', () => {
-      setTimeout(() => hideSuggestions(), 200);
+      setTimeout(() => {
+        if (!isDashboardOpen) {
+          hideIndicator();
+        }
+      }, 200);
     });
 
     input.addEventListener('mouseup', (e) => {
@@ -152,7 +163,12 @@
       if (response.success && response.result) {
         currentResults = response.result;
         activeInput = input;
-        showIndicator(input, response.result);
+
+        if (isDashboardOpen) {
+          renderDashboardContent(response.result, input);
+        } else {
+          showIndicator(input, response.result);
+        }
       }
     } catch (error) {
       console.error('Error:', error);
@@ -175,8 +191,13 @@
     positionIndicator(indicator, input);
     
     indicator.onclick = (e) => {
+      e.preventDefault();
       e.stopPropagation();
-      displaySuggestions(currentResults, input);
+      if (isDashboardOpen) {
+        hideSuggestions();
+      } else {
+        displaySuggestions(currentResults, input);
+      }
     };
 
     document.body.appendChild(indicator);
@@ -199,12 +220,12 @@
   }
 
   function displaySuggestions(result, input) {
-    hideSuggestions();
-    hideIndicator();
+    const existing = document.getElementById('ai-writing-assistant-popup');
+    if (existing) existing.remove();
 
-    if (!result || (!result.corrections?.length && !result.rephrasing?.length && !result.vocabulary?.length)) {
-      return;
-    }
+    if (!result) return;
+
+    isDashboardOpen = true;
 
     const container = createSuggestionContainer();
     container.classList.add('show');
@@ -213,7 +234,7 @@
     header.className = 'ai-popup-header';
     header.innerHTML = `
       <span class="ai-header-title">Writing Intelligence</span>
-      <button class="ai-close-btn" title="Close">✕</button>
+      <button class="ai-close-btn" title="Close (ESC)">✕</button>
     `;
     header.querySelector('.ai-close-btn').onclick = (e) => {
       e.stopPropagation();
@@ -221,48 +242,101 @@
     };
     container.appendChild(header);
 
-    const mainWrapper = document.createElement('div');
-    mainWrapper.className = 'ai-main-wrapper';
+    const wrapper = document.createElement('div');
+    wrapper.className = 'ai-main-wrapper';
+    container.appendChild(wrapper);
+
+    const rect = input.getBoundingClientRect();
+    const scrollX = window.scrollX || document.documentElement.scrollLeft;
+    const scrollY = window.scrollY || document.documentElement.scrollTop;
+    
+    const popupHeight = 400;
+    const popupWidth = 500;
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceAbove = rect.top;
+    
+    let top, left;
+
+    if (spaceBelow < popupHeight && spaceAbove > spaceBelow) {
+      top = scrollY + rect.top - popupHeight - 10;
+      container.classList.add('position-above');
+    } else {
+      top = scrollY + rect.bottom + 10;
+      container.classList.remove('position-above');
+    }
+
+    left = scrollX + rect.right - popupWidth;
+    if (left < 10) left = 10;
+    if (left + popupWidth > window.innerWidth) {
+      left = window.innerWidth - popupWidth - 20;
+    }
+
+    container.style.top = top + 'px';
+    container.style.left = left + 'px';
+
+    document.body.appendChild(container);
+    
+    renderDashboardContent(result, input);
+  }
+
+  function renderDashboardContent(result, input) {
+    const container = document.getElementById('ai-writing-assistant-popup');
+    if (!container) return;
+
+    const wrapper = container.querySelector('.ai-main-wrapper');
+    if (!wrapper) return;
+
+    wrapper.innerHTML = '';
 
     const leftCol = document.createElement('div');
     leftCol.className = 'ai-col-left';
 
     if (result.corrections?.length > 0) {
-      const correctionsSection = createSection('Fixes');
+      const section = createSection('Fixes');
       result.corrections.forEach(correction => {
         const item = createCorrectionItem(correction, input);
-        correctionsSection.appendChild(item);
+        section.appendChild(item);
       });
-      leftCol.appendChild(correctionsSection);
+      leftCol.appendChild(section);
     }
 
     if (result.rephrasing?.length > 0) {
-      const rephraseSection = createSection('Rephrase');
+      const section = createSection('Rephrase');
       result.rephrasing.forEach(rephrase => {
         const item = createRephraseItem(rephrase, input);
-        rephraseSection.appendChild(item);
+        section.appendChild(item);
       });
-      leftCol.appendChild(rephraseSection);
+      leftCol.appendChild(section);
     }
-    mainWrapper.appendChild(leftCol);
+
+    if (result.corrections?.length === 0 && result.rephrasing?.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.textContent = 'No issues found. Keep typing! ✨';
+      leftCol.appendChild(empty);
+    }
+
+    wrapper.appendChild(leftCol);
+
+    const rightCol = document.createElement('div');
+    rightCol.className = 'ai-col-right';
+
+    const vocabTitle = document.createElement('div');
+    vocabTitle.className = 'section-title';
+    vocabTitle.textContent = 'Vocabulary Insights';
+    rightCol.appendChild(vocabTitle);
 
     if (result.vocabulary?.length > 0) {
-      const rightCol = document.createElement('div');
-      rightCol.className = 'ai-col-right';
-      
-      const vocabTitle = document.createElement('div');
-      vocabTitle.className = 'section-title';
-      vocabTitle.textContent = 'Insights';
-      rightCol.appendChild(vocabTitle);
-
       result.vocabulary.forEach(item => {
         const vocabCard = document.createElement('div');
         vocabCard.className = 'vocab-card';
         vocabCard.title = item.context;
         vocabCard.innerHTML = `
-          <div class="vocab-symbol">${item.symbol}</div>
-          <div class="vocab-original">${item.word}</div>
-          <div class="vocab-synonym">Try: <strong>${item.synonym}</strong></div>
+          <div class="vocab-symbol">${item.symbol || '📖'}</div>
+          <div class="vocab-info">
+            <div class="vocab-original">${item.word}</div>
+            <div class="vocab-synonym">Try: <strong>${item.synonym}</strong></div>
+          </div>
         `;
         vocabCard.onclick = (e) => {
           e.stopPropagation();
@@ -270,19 +344,14 @@
         };
         rightCol.appendChild(vocabCard);
       });
-      mainWrapper.appendChild(rightCol);
+    } else {
+      const empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.textContent = 'No vocabulary suggestions yet.';
+      rightCol.appendChild(empty);
     }
 
-    container.appendChild(mainWrapper);
-
-    const rect = input.getBoundingClientRect();
-    const scrollX = window.scrollX || document.documentElement.scrollLeft;
-    const scrollY = window.scrollY || document.documentElement.scrollTop;
-    
-    container.style.top = (scrollY + rect.bottom + 10) + 'px';
-    container.style.left = (scrollX + rect.right - 500) + 'px';
-
-    document.body.appendChild(container);
+    wrapper.appendChild(rightCol);
   }
 
   function createSuggestionContainer() {
@@ -390,12 +459,34 @@
           indicator.textContent = remaining.length > 99 ? '99+' : remaining.length;
         }
         const popup = document.getElementById('ai-writing-assistant-popup');
-        if (popup) {
-          const rect = input.getBoundingClientRect();
+        if (popup && activeInput) {
+          const rect = activeInput.getBoundingClientRect();
           const scrollX = window.scrollX || document.documentElement.scrollLeft;
           const scrollY = window.scrollY || document.documentElement.scrollTop;
-          popup.style.top = (scrollY + rect.bottom + 10) + 'px';
-          popup.style.left = (scrollX + rect.right - 500) + 'px';
+          
+          const popupHeight = 400;
+          const popupWidth = 500;
+          const spaceBelow = window.innerHeight - rect.bottom;
+          const spaceAbove = rect.top;
+          
+          let top, left;
+
+          if (spaceBelow < popupHeight && spaceAbove > spaceBelow) {
+            top = scrollY + rect.top - popupHeight - 10;
+            popup.classList.add('position-above');
+          } else {
+            top = scrollY + rect.bottom + 10;
+            popup.classList.remove('position-above');
+          }
+
+          left = scrollX + rect.right - popupWidth;
+          if (left < 10) left = 10;
+          if (left + popupWidth > window.innerWidth) {
+            left = window.innerWidth - popupWidth - 20;
+          }
+
+          popup.style.top = top + 'px';
+          popup.style.left = left + 'px';
         }
       }
     }, 200);
@@ -406,6 +497,7 @@
     if (existing) {
       existing.remove();
     }
+    isDashboardOpen = false;
   }
 
 })();

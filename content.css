@@ -3,7 +3,7 @@
   z-index: 2147483646;
   width: 24px;
   height: 24px;
-  background: #2563eb;
+  background: #f97316;
   color: white;
   border-radius: 50%;
   display: flex;
@@ -13,16 +13,21 @@
   font-weight: bold;
   font-size: 12px;
   box-shadow: 0 2px 8px rgba(0,0,0,0.2);
-  transition: transform 0.2s;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   border: 2px solid white;
+  user-select: none;
 }
 
 .ai-status-indicator:hover {
   transform: scale(1.1);
 }
 
+.ai-status-indicator:active {
+  transform: scale(0.9);
+}
+
 .ai-status-indicator.has-errors {
-  background: #ef4444;
+  background: #f97316;
 }
 
 .ai-writing-suggestions {
@@ -43,6 +48,25 @@
   display: flex;
 }
 
+.ai-writing-suggestions::before {
+  content: '';
+  position: absolute;
+  left: 20px;
+  bottom: -8px;
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+  border-bottom: 8px solid white;
+}
+
+.ai-writing-suggestions.position-above::before {
+  top: -8px;
+  bottom: auto;
+  border-bottom: none;
+  border-top: 8px solid white;
+  left: auto;
+  right: 20px;
+}
+
 .ai-popup-header {
   display: flex;
   justify-content: space-between;
@@ -54,10 +78,10 @@
 
 .ai-header-title {
   font-size: 11px;
-  font-weight: 700;
-  color: #64748b;
+  font-weight: 800;
+  color: #1e40af;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 1px;
 }
 
 .ai-close-btn {
@@ -91,6 +115,14 @@
   background: #f8fafc;
   overflow-y: auto;
   padding: 10px;
+}
+
+.empty-state {
+  padding: 40px 20px;
+  text-align: center;
+  color: #94a3b8;
+  font-style: italic;
+  font-size: 12px;
 }
 
 .suggestion-section {
@@ -189,28 +221,37 @@
 }
 
 .vocab-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   background: white;
-  padding: 10px;
-  border-radius: 8px;
-  margin-bottom: 8px;
   border: 1px solid #e2e8f0;
+  padding: 8px;
+  margin-bottom: 8px;
+  border-radius: 6px;
   cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
 }
 
 .vocab-card:hover {
   background: #f1f5f9;
+  border-color: #3b82f6;
 }
 
 .vocab-symbol {
   font-size: 20px;
-  margin-bottom: 6px;
+  flex-shrink: 0;
+}
+
+.vocab-info {
+  display: flex;
+  flex-direction: column;
 }
 
 .vocab-original {
-  font-size: 10px;
-  color: #94a3b8;
+  font-size: 9px;
   text-decoration: line-through;
-  margin-bottom: 2px;
+  color: #94a3b8;
 }
 
 .vocab-synonym {
@@ -243,20 +284,26 @@
     border-bottom-color: #444;
   }
 
+  .ai-header-title {
+    color: #60a5fa;
+  }
+
   .ai-status-indicator {
-    background: #3b82f6;
+    background: #f97316;
     border-color: #1e1e1e;
   }
 
   .ai-status-indicator.has-errors {
-    background: #ef4444;
+    background: #f97316;
   }
 
   .ai-main-wrapper {
+    background: #1e1e1e;
     border-top: 1px solid #333;
   }
 
   .ai-col-left {
+    background: #1e1e1e;
     border-right-color: #333;
   }
 
@@ -307,6 +354,10 @@
 
   .vocab-synonym {
     color: #e0e0e0;
+  }
+
+  .empty-state {
+    color: #666;
   }
 
   .ai-writing-suggestions::-webkit-scrollbar-track {
