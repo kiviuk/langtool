@@ -1,8 +1,8 @@
 .ai-status-indicator {
   position: absolute;
   z-index: 2147483646;
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
   background: #f97316;
   color: white;
   border-radius: 50%;
@@ -11,15 +11,24 @@
   justify-content: center;
   cursor: pointer;
   font-weight: bold;
-  font-size: 12px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  font-size: 11px;
+  box-shadow: 0 0 10px rgba(249, 115, 22, 0.5);
   border: 2px solid white;
   user-select: none;
+  animation: ai-bounce 0.5s ease-out;
+  opacity: 0.8;
+  pointer-events: auto;
+}
+
+@keyframes ai-bounce {
+  0% { transform: scale(0); }
+  70% { transform: scale(1.2); }
+  100% { transform: scale(1); }
 }
 
 .ai-status-indicator:hover {
   transform: scale(1.1);
+  opacity: 1;
 }
 
 .ai-status-indicator:active {
@@ -32,8 +41,9 @@
 
 .ai-writing-suggestions {
   position: absolute;
-  z-index: 2147483647;
+  z-index: 2147483647 !important;
   width: 500px;
+  min-width: 500px !important;
   background: white;
   border-radius: 12px;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
@@ -42,6 +52,7 @@
   flex-direction: column;
   overflow: hidden;
   font-family: -apple-system, sans-serif;
+  pointer-events: auto;
 }
 
 .ai-writing-suggestions.show {
@@ -96,6 +107,61 @@
 
 .ai-close-btn:hover {
   color: #ef4444;
+}
+
+.draggable-header {
+  cursor: move;
+  user-select: none;
+  background: #f1f5f9;
+}
+
+.ai-main-wrapper {
+  cursor: default;
+}
+
+.ai-writing-suggestions {
+  transition: opacity 0.2s ease-in-out;
+}
+
+.ai-refresh-btn {
+  background: none;
+  border: none;
+  color: #94a3b8;
+  font-size: 14px;
+  cursor: pointer;
+  padding: 4px;
+  margin-right: 8px;
+  display: flex;
+  align-items: center;
+  transition: color 0.2s, transform 0.2s;
+}
+
+.ai-refresh-btn:hover {
+  color: #2563eb;
+  transform: rotate(30deg);
+}
+
+.ai-loading-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #e2e8f0;
+  border-top: 2px solid #f97316;
+  border-radius: 50%;
+  animation: ai-spin 0.8s linear infinite;
+  display: inline-block;
+  margin-right: 8px;
+}
+
+@keyframes ai-spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.ai-loading-state {
+  opacity: 0.4;
+  pointer-events: none;
+  filter: grayscale(1);
+  transition: all 0.2s;
 }
 
 .ai-main-wrapper {
@@ -367,4 +433,19 @@
   .ai-writing-suggestions::-webkit-scrollbar-thumb {
     background: #666;
   }
+}
+
+.all-clear-refresh {
+  background: #2563eb;
+  color: white;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 6px;
+  cursor: pointer;
+  margin-top: 10px;
+  font-size: 12px;
+}
+
+.all-clear-refresh:hover {
+  background: #1d4ed8;
 }

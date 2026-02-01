@@ -18,9 +18,12 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
 async function checkTextWithAI(text, context = {}) {
   const cacheKey = text.trim().toLowerCase();
-  const cached = recentChecks.get(cacheKey);
-  if (cached && (Date.now() - cached.timestamp) < CACHE_DURATION) {
-    return cached.result;
+  
+  if (!context.force) {
+    const cached = recentChecks.get(cacheKey);
+    if (cached && (Date.now() - cached.timestamp) < CACHE_DURATION) {
+      return cached.result;
+    }
   }
 
   const now = Date.now();
@@ -33,13 +36,18 @@ async function checkTextWithAI(text, context = {}) {
   
   if (!apiKey) throw new Error('API key missing in settings.');
 
-  const systemPrompt = `You are a professional writing coach. Analyze text and return ONLY valid JSON:
+  const systemPrompt = `You are a professional writing coach. Analyze text and return ONLY valid JSON.
+  
+  CRITICAL RULES:
+  1. "suggestion" and "synonym" fields MUST NOT contain emojis, icons, or symbols. They must be plain text only.
+  2. Put emojis ONLY in the "symbol" field for visual display in the dashboard.
+  3. Format:
   {
-    "corrections": [{"original": "...", "suggestion": "...", "explanation": "...", "type": "grammar|spelling"}],
+    "corrections": [{"original": "...", "suggestion": "plain text only", "explanation": "...", "type": "..."}],
     "rephrasing": [{"original": "...", "alternatives": ["..."]}],
-    "vocabulary": [{"word": "...", "synonym": "...", "symbol": "...", "context": "..."}]
+    "vocabulary": [{"word": "...", "synonym": "plain text only", "symbol": "Emoji Here", "context": "..."}]
   }
-  Vocabulary Rules: Find weak/boring words (get, very, utilize) and suggest vibrant synonyms with emojis.
+  Vocabulary Rules: Find weak/boring words and suggest vibrant synonyms with emojis.
   If the text is perfect, return empty arrays.`;
 
   const userPrompt = `Review this text: """${text}"""\nRespond with JSON only.`;

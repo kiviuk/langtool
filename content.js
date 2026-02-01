@@ -9,6 +9,9 @@
   let isDashboardOpen = false;
   let currentResults = null;
   let activeInput = null;
+  let isChecking = false;
+  let isDragging = false;
+  let dragX = 0, dragY = 0;
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
@@ -56,6 +59,33 @@
       if (activeInput && currentResults) {
         showIndicator(activeInput, currentResults);
       }
+    });
+
+    window.addEventListener('scroll', () => {
+      if (isDragging) return;
+      if (isDashboardOpen && activeInput) {
+        const popup = document.getElementById('ai-writing-assistant-popup');
+        if (popup) {
+          positionDashboard(popup, activeInput);
+        }
+      }
+    }, { passive: true });
+
+    document.addEventListener('mousemove', (e) => {
+      if (!isDragging) return;
+      const popup = document.getElementById('ai-writing-assistant-popup');
+      if (!popup) return;
+
+      popup.setAttribute('data-dragged', 'true');
+      popup.style.left = (e.clientX - dragX) + 'px';
+      popup.style.top = (e.clientY - dragY) + 'px';
+      popup.style.bottom = 'auto';
+      popup.style.right = 'auto';
+    });
+
+    document.addEventListener('mouseup', () => {
+      isDragging = false;
+      document.body.style.userSelect = '';
     });
   }
 
@@ -142,28 +172,43 @@
     return input.value || '';
   }
 
+  function stripEmojis(text) {
+    return text.replace(/([\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD00-\uDFFF])/g, '').trim();
+  }
+
   function handleTextInput(input) {
+    if (isDashboardOpen) return;
+
     const text = getInputText(input);
     if (text.length < MIN_LENGTH) {
-      hideSuggestions();
       hideIndicator();
       return;
     }
     requestCheck(text, input);
   }
 
-  async function requestCheck(text, input) {
+  async function requestCheck(text, input, isForced = false) {
+    if (isChecking && !isForced) return;
+    
+    isChecking = true;
+    
+    const container = document.getElementById('ai-writing-assistant-popup');
+    if (container) {
+      container.querySelector('.ai-main-wrapper').classList.add('ai-loading-state');
+      const refreshBtn = container.querySelector('.ai-refresh-btn');
+      if (refreshBtn) refreshBtn.innerHTML = '<div class="ai-loading-spinner"></div>';
+    }
+
     try {
       const response = await browser.runtime.sendMessage({
         type: 'CHECK_TEXT',
         text: text,
-        context: { paragraph: text }
+        context: { paragraph: text },
+        force: isForced
       });
 
       if (response.success && response.result) {
         currentResults = response.result;
-        activeInput = input;
-
         if (isDashboardOpen) {
           renderDashboardContent(response.result, input);
         } else {
@@ -172,6 +217,13 @@
       }
     } catch (error) {
       console.error('Error:', error);
+    } finally {
+      isChecking = false;
+      if (container) {
+        container.querySelector('.ai-main-wrapper').classList.remove('ai-loading-state');
+        const refreshBtn = container.querySelector('.ai-refresh-btn');
+        if (refreshBtn) refreshBtn.innerHTML = '🔄';
+      }
     }
   }
 
@@ -204,12 +256,72 @@
   }
 
   function positionIndicator(indicator, input) {
-    const rect = input.getBoundingClientRect();
     const scrollX = window.scrollX || document.documentElement.scrollLeft;
     const scrollY = window.scrollY || document.documentElement.scrollTop;
     
-    indicator.style.top = (scrollY + rect.bottom - 12) + 'px';
-    indicator.style.left = (scrollX + rect.right - 12) + 'px';
+    let x, y;
+
+    if (input.isContentEditable) {
+      const selection = window.getSelection();
+      if (selection.rangeCount > 0) {
+        const range = selection.getRangeAt(0);
+        let rect = range.getBoundingClientRect();
+        
+        if (rect.width === 0) {
+          const tempSpan = document.createElement('span');
+          range.insertNode(tempSpan);
+          rect = tempSpan.getBoundingClientRect();
+          tempSpan.remove();
+        }
+        
+        x = rect.right + scrollX;
+        y = rect.top + scrollY;
+      }
+    } else {
+      const caret = getCaretCoordinates(input, input.selectionStart);
+      const rect = input.getBoundingClientRect();
+      x = rect.left + caret.left + scrollX;
+      y = rect.top + caret.top + scrollY;
+    }
+
+    if (x !== undefined && y !== undefined) {
+      indicator.style.top = (y - 25) + 'px';
+      indicator.style.left = (x + 10) + 'px';
+    }
+  }
+
+  function getCaretCoordinates(element, position) {
+    const properties = [
+      'direction', 'boxSizing', 'width', 'height', 'overflowX', 'overflowY',
+      'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth',
+      'borderStyle', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
+      'fontStyle', 'fontVariant', 'fontWeight', 'fontStretch', 'fontSize',
+      'fontSizeAdjust', 'lineHeight', 'fontFamily', 'textAlign', 'textTransform',
+      'textIndent', 'textDecoration', 'letterSpacing', 'wordSpacing'
+    ];
+
+    const div = document.createElement('div');
+    div.style.position = 'absolute';
+    div.style.visibility = 'hidden';
+    div.style.whiteSpace = 'pre-wrap';
+    div.style.wordWrap = 'break-word';
+    document.body.appendChild(div);
+
+    const style = window.getComputedStyle(element);
+    properties.forEach(prop => { div.style[prop] = style[prop]; });
+
+    div.textContent = element.value.substring(0, position);
+    const span = document.createElement('span');
+    span.textContent = element.value.substring(position) || '.';
+    div.appendChild(span);
+
+    const result = {
+      top: span.offsetTop + parseInt(style.borderTopWidth),
+      left: span.offsetLeft + parseInt(style.borderLeftWidth),
+      lineHeight: parseInt(style.lineHeight)
+    };
+    document.body.removeChild(div);
+    return result;
   }
 
   function hideIndicator() {
@@ -231,11 +343,32 @@
     container.classList.add('show');
 
     const header = document.createElement('div');
-    header.className = 'ai-popup-header';
+    header.className = 'ai-popup-header draggable-header';
     header.innerHTML = `
-      <span class="ai-header-title">Writing Intelligence</span>
-      <button class="ai-close-btn" title="Close (ESC)">✕</button>
+      <div style="display: flex; align-items: center; pointer-events: none;">
+        <span class="ai-header-title">Writing Intelligence</span>
+      </div>
+      <div style="display: flex; align-items: center;">
+        <button class="ai-refresh-btn" title="Manual Refresh">🔄</button>
+        <button class="ai-close-btn" title="Close (ESC)">✕</button>
+      </div>
     `;
+    
+    header.onmousedown = (e) => {
+      if (e.target.tagName === 'BUTTON') return;
+      isDragging = true;
+      const rect = container.getBoundingClientRect();
+      dragX = e.clientX - rect.left;
+      dragY = e.clientY - rect.top;
+      document.body.style.userSelect = 'none';
+    };
+    
+    header.querySelector('.ai-refresh-btn').onclick = (e) => {
+      e.stopPropagation();
+      const text = getInputText(input);
+      requestCheck(text, input, true);
+    };
+    
     header.querySelector('.ai-close-btn').onclick = (e) => {
       e.stopPropagation();
       hideSuggestions();
@@ -246,37 +379,66 @@
     wrapper.className = 'ai-main-wrapper';
     container.appendChild(wrapper);
 
-    const rect = input.getBoundingClientRect();
-    const scrollX = window.scrollX || document.documentElement.scrollLeft;
-    const scrollY = window.scrollY || document.documentElement.scrollTop;
-    
-    const popupHeight = 400;
-    const popupWidth = 500;
-    const spaceBelow = window.innerHeight - rect.bottom;
-    const spaceAbove = rect.top;
-    
-    let top, left;
-
-    if (spaceBelow < popupHeight && spaceAbove > spaceBelow) {
-      top = scrollY + rect.top - popupHeight - 10;
-      container.classList.add('position-above');
-    } else {
-      top = scrollY + rect.bottom + 10;
-      container.classList.remove('position-above');
-    }
-
-    left = scrollX + rect.right - popupWidth;
-    if (left < 10) left = 10;
-    if (left + popupWidth > window.innerWidth) {
-      left = window.innerWidth - popupWidth - 20;
-    }
-
-    container.style.top = top + 'px';
-    container.style.left = left + 'px';
-
     document.body.appendChild(container);
     
+    positionDashboard(container, input);
     renderDashboardContent(result, input);
+  }
+
+  function positionDashboard(popup, input) {
+    if (popup.getAttribute('data-dragged') === 'true') return;
+
+    const scrollX = window.scrollX || document.documentElement.scrollLeft;
+    const scrollY = window.scrollY || document.documentElement.scrollTop;
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+    
+    let anchorTop, anchorLeft, lineHeight;
+
+    if (input.isContentEditable) {
+      const selection = window.getSelection();
+      if (selection.rangeCount > 0) {
+        const range = selection.getRangeAt(0);
+        let rect = range.getBoundingClientRect();
+        if (rect.height === 0) {
+          const temp = document.createElement('span');
+          range.insertNode(temp);
+          rect = temp.getBoundingClientRect();
+          temp.remove();
+        }
+        anchorTop = rect.bottom + scrollY;
+        anchorLeft = rect.left + scrollX;
+        lineHeight = rect.height || 20;
+      }
+    } else {
+      const caret = getCaretCoordinates(input, input.selectionStart);
+      const rect = input.getBoundingClientRect();
+      anchorTop = rect.top + caret.top + scrollY;
+      anchorLeft = rect.left + caret.left + scrollX;
+      lineHeight = caret.lineHeight || 20;
+    }
+
+    const popupWidth = 500;
+    const popupHeight = 400;
+    
+    let left = anchorLeft - (popupWidth / 2);
+    let top = anchorTop + 15;
+
+    if (left < 10) left = 10;
+    if (left + popupWidth > viewportWidth - 10) {
+      left = viewportWidth - popupWidth - 10;
+    }
+
+    const spaceBelow = viewportHeight - (anchorTop - scrollY);
+    if (spaceBelow < popupHeight + 50) {
+      top = anchorTop - popupHeight - 30;
+      popup.classList.add('position-above');
+    } else {
+      popup.classList.remove('position-above');
+    }
+
+    popup.style.top = top + 'px';
+    popup.style.left = left + 'px';
   }
 
   function renderDashboardContent(result, input) {
@@ -309,10 +471,24 @@
       leftCol.appendChild(section);
     }
 
-    if (result.corrections?.length === 0 && result.rephrasing?.length === 0) {
+    if (result.corrections?.length === 0 && result.rephrasing?.length === 0 && result.vocabulary?.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'empty-state';
-      empty.textContent = 'No issues found. Keep typing! ✨';
+      empty.innerHTML = `
+        <p>All clear! ✨</p>
+        <button class="all-clear-refresh" id="manual-check-trigger">Check for new issues</button>
+      `;
+      leftCol.appendChild(empty);
+      const trigger = empty.querySelector('#manual-check-trigger');
+      if (trigger) {
+        trigger.onclick = () => {
+          requestCheck(getInputText(input), input, true);
+        };
+      }
+    } else if (result.corrections?.length === 0 && result.rephrasing?.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.textContent = 'No grammar issues found.';
       leftCol.appendChild(empty);
     }
 
@@ -429,7 +605,8 @@
 
   function applyCorrection(input, original, suggestion, itemElement) {
     const text = getInputText(input);
-    const newText = text.replace(original, suggestion);
+    const cleanSuggestion = stripEmojis(suggestion);
+    const newText = text.replace(original, cleanSuggestion);
     
     if (input.isContentEditable) {
       input.textContent = newText;
@@ -441,52 +618,18 @@
 
     itemElement.classList.add('removing');
     setTimeout(() => {
-      const section = itemElement.parentElement;
       itemElement.remove();
       
-      if (section.querySelectorAll('.suggestion-item, .vocab-card').length === 0) {
-        section.remove();
-      }
-
       const remaining = document.querySelectorAll('.suggestion-item, .vocab-card');
       
       if (remaining.length === 0) {
-        hideSuggestions();
-        hideIndicator();
+        const indicator = document.getElementById('ai-indicator');
+        if (indicator) indicator.remove();
+        renderDashboardContent({ corrections: [], vocabulary: [], rephrasing: [] }, input);
       } else {
         const indicator = document.getElementById('ai-indicator');
         if (indicator) {
           indicator.textContent = remaining.length > 99 ? '99+' : remaining.length;
-        }
-        const popup = document.getElementById('ai-writing-assistant-popup');
-        if (popup && activeInput) {
-          const rect = activeInput.getBoundingClientRect();
-          const scrollX = window.scrollX || document.documentElement.scrollLeft;
-          const scrollY = window.scrollY || document.documentElement.scrollTop;
-          
-          const popupHeight = 400;
-          const popupWidth = 500;
-          const spaceBelow = window.innerHeight - rect.bottom;
-          const spaceAbove = rect.top;
-          
-          let top, left;
-
-          if (spaceBelow < popupHeight && spaceAbove > spaceBelow) {
-            top = scrollY + rect.top - popupHeight - 10;
-            popup.classList.add('position-above');
-          } else {
-            top = scrollY + rect.bottom + 10;
-            popup.classList.remove('position-above');
-          }
-
-          left = scrollX + rect.right - popupWidth;
-          if (left < 10) left = 10;
-          if (left + popupWidth > window.innerWidth) {
-            left = window.innerWidth - popupWidth - 20;
-          }
-
-          popup.style.top = top + 'px';
-          popup.style.left = left + 'px';
         }
       }
     }, 200);
