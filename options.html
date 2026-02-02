@@ -136,6 +136,12 @@
     .toggle-visibility:hover {
       color: #333;
     }
+
+    .success {
+      padding: 12px;
+      border-radius: 6px;
+      margin-top: 16px;
+    }
   </style>
 </head>
 <body>
@@ -162,29 +168,35 @@
         <label for="model">AI Model</label>
         <select id="model">
           <optgroup label="🆓 Free Models">
-            <option value="google/gemini-2.0-flash" selected>
-              Gemini 2.0 Flash - Fast, 1M context, multimodal
+            <option value="meta-llama/llama-3.3-70b-instruct:free">
+              Llama 3.3 70B (FREE) - Strong open model
             </option>
-            <option value="z-ai/glm-4.5-air:free">
-              GLM-4.5 Air - Fast & reliable free tier
+            <option value="deepseek/deepseek-v3:free">
+              DeepSeek V3 (FREE) - Very capable, cheap
             </option>
             <option value="tngtech/deepseek-r1t2-chimera:free">
-              DeepSeek R1T2 Chimera - Creative/Story focused
+              DeepSeek R1T2 (FREE) - Creative/story focused
             </option>
-            <option value="mistralai/devstral-2:free">
-              Devstral 2 - Coding specialist, free tier
+            <option value="qwen/qwen3-coder:free">
+              Qwen3 Coder (FREE) - Coding specialist
+            </option>
+            <option value="google/gemini-2.0-flash-lite-001">
+              Gemini 2.0 Flash Lite - Fast & lightweight
             </option>
           </optgroup>
 
           <optgroup label="⚖️ Balanced (Quality + Speed)">
+            <option value="google/gemini-2.0-flash-001">
+              Gemini 2.0 Flash - Fast, 1M context, multimodal
+            </option>
+            <option value="deepseek/deepseek-v3">
+              DeepSeek V3 - Very cheap & capable
+            </option>
             <option value="meta-llama/llama-3.3-70b-instruct">
               Llama 3.3 70B - Strong open model, good price
             </option>
             <option value="qwen/qwen3-72b-instruct">
               Qwen3 72B - Top open model, frequent updates
-            </option>
-            <option value="deepseek/deepseek-v3">
-              DeepSeek V3 - Very cheap & capable
             </option>
             <option value="openai/gpt-4o-mini">
               GPT-4o Mini - Reliable, affordable
@@ -192,18 +204,18 @@
           </optgroup>
 
           <optgroup label="🏆 Premium Quality">
-            <option value="anthropic/claude-4-sonnet">
+            <option value="anthropic/claude-sonnet-4">
               Claude 4 Sonnet - Best overall quality
             </option>
-            <option value="google/gemini-2.0-pro">
-              Gemini 2.0 Pro - Premium, large context
-            </option>
-            <option value="anthropic/claude-4-opus">
+            <option value="anthropic/claude-opus-4">
               Claude 4 Opus - Maximum quality (expensive)
+            </option>
+            <option value="google/gemini-2.5-pro">
+              Gemini 2.5 Pro - Premium, large context
             </option>
           </optgroup>
         </select>
-        <p class="note">Choose a model based on your preference for speed vs quality. Free models work without credits. Check OpenRouter for current pricing and availability.</p>
+        <p class="note">Free models have usage limits and may be slower during peak times.</p>
       </div>
       
       <div class="form-group">
@@ -227,9 +239,13 @@
       </div>
       
       <button type="submit">Save Settings</button>
-      
+      <button type="button" id="testApiBtn" style="background: #059669; margin-left: 10px;">Test API Connection</button>
+
       <div class="success" id="successMessage">
         ✅ Settings saved successfully!
+      </div>
+      <div class="success" id="testMessage" style="background: #dbeafe; color: #1e40af; display: none;">
+        ⏳ Testing API connection...
       </div>
     </form>
   </div>

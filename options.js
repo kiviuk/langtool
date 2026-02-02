@@ -79,5 +79,37 @@ document.addEventListener('DOMContentLoaded', () => {
     lengthValue.textContent = minLengthInput.value;
   });
 
+  document.getElementById('testApiBtn').addEventListener('click', async () => {
+    const testMessage = document.getElementById('testMessage');
+    const successMsg = document.getElementById('successMessage');
+
+    successMsg.classList.remove('show');
+    testMessage.style.display = 'block';
+    testMessage.textContent = '⏳ Testing API connection...';
+
+    try {
+      const response = await browser.runtime.sendMessage({
+        type: 'CHECK_TEXT',
+        text: 'This is a test.',
+        context: { paragraph: 'This is a test.', force: true, model: modelSelect.value }
+      });
+
+      if (response.success) {
+        testMessage.style.background = '#dcfce7';
+        testMessage.style.color = '#166534';
+        testMessage.textContent = '✅ API connection successful!';
+        setTimeout(() => { testMessage.style.display = 'none'; }, 5000);
+      } else {
+        testMessage.style.background = '#fef2f2';
+        testMessage.style.color = '#dc2626';
+        testMessage.textContent = '❌ ' + (response.error || 'Connection failed');
+      }
+    } catch (error) {
+      testMessage.style.background = '#fef2f2';
+      testMessage.style.color = '#dc2626';
+      testMessage.textContent = '❌ ' + error.message;
+    }
+  });
+
   loadSettings();
 });

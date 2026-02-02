@@ -94,6 +94,8 @@
       }
       isDragging = false;
     });
+
+    setInterval(pollForYouTubeInputs, 1500);
   }
 
   function attachInputListener(input) {
@@ -494,7 +496,17 @@
       if (sel.rangeCount > 0) {
         const range = sel.getRangeAt(0);
         let rect = range.getBoundingClientRect();
-        if (rect.width === 0) { const t = document.createElement('span'); range.insertNode(t); rect = t.getBoundingClientRect(); t.remove(); }
+        if (!rect || rect.width === 0 || rect.height === 0) {
+          try {
+            const t = document.createElement('span');
+            t.textContent = '|';
+            t.style.opacity = '0';
+            range.insertNode(t);
+            rect = t.getBoundingClientRect();
+            t.remove();
+            return { x: rect.right, y: rect.top, height: rect.height || 20 };
+          } catch (e) {}
+        }
         return { x: rect.right, y: rect.top, height: rect.height || 20 };
       }
     } else {
@@ -502,7 +514,8 @@
       const rect = input.getBoundingClientRect();
       return { x: rect.left + caret.left, y: rect.top + caret.top, height: caret.lineHeight || 20 };
     }
-    const f = input.getBoundingClientRect(); return { x: f.right, y: f.top, height: 20 };
+    const f = input.getBoundingClientRect();
+    return { x: f.right, y: f.top, height: 20 };
   }
 
   function getCaretCoordinates(element, position) {
@@ -550,7 +563,47 @@
   function hideIndicator() { const el = document.getElementById('ai-indicator'); if (el) el.remove(); }
   function hideSuggestions() { const el = document.getElementById('ai-writing-assistant-popup'); if (el) el.remove(); isDashboardOpen = false; hideIndicator(); }
   function isTextInput(el) { if (!el || el.nodeType !== 1) return false; const tn = el.tagName?.toLowerCase(); return (tn === 'input' && ['text', 'search', 'email', 'url'].includes(el.type)) || tn === 'textarea' || el.isContentEditable; }
-  function processAllInputs() { document.querySelectorAll('input[type="text"], textarea, [contenteditable="true"]').forEach(attachInputListener); }
+  const YT_COMMENT_SELECTORS = [
+    'ytd-comment-renderer',
+    'ytd-comment-simplebox-renderer',
+    '#contenteditable-root',
+    '.comment-simplebox-renderer'
+  ];
+
+  function findAllTextInputs(root = document) {
+    const inputs = [];
+    root.querySelectorAll('input[type="text"], input[type="search"], textarea, [contenteditable="true"]').forEach(el => {
+      if (!processedInputs.has(el)) inputs.push(el);
+    });
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (node.shadowRoot) {
+        inputs.push(...findAllTextInputs(node.shadowRoot));
+      }
+    }
+    return inputs;
+  }
+
+  function pollForYouTubeInputs() {
+    if (!location.hostname.includes('youtube.com') && !location.hostname.includes('youtubekids.com')) return;
+    YT_COMMENT_SELECTORS.forEach(sel => {
+      document.querySelectorAll(sel).forEach(container => {
+        let editable = container.querySelector('[contenteditable="true"]');
+        if (!editable && container.shadowRoot) {
+          editable = container.shadowRoot.querySelector('[contenteditable="true"]');
+        }
+        if (editable && !processedInputs.has(editable)) {
+          attachInputListener(editable);
+        }
+      });
+    });
+  }
+
+  function processAllInputs() {
+    findAllTextInputs().forEach(attachInputListener);
+    pollForYouTubeInputs();
+  }
   function getInputText(i) { return i.isContentEditable ? (i.innerText || i.textContent || '') : (i.value || ''); }
   function createSection(t) { const s = document.createElement('div'); s.className = 'suggestion-section'; s.innerHTML = `<div class="section-title">${t}</div>`; return s; }
 })();

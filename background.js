@@ -33,8 +33,10 @@ async function checkTextWithAI(text, context = {}) {
     if (now - value.timestamp > CACHE_DURATION) recentChecks.delete(key);
   }
 
-  const { apiKey, model = 'openai/gpt-4o-mini', temperature = 0.3 } = 
+  const { apiKey, model: savedModel = 'openai/gpt-4o-mini', temperature = 0.3 } =
     await browser.storage.local.get(['apiKey', 'model', 'temperature']);
+
+  const model = context.model || savedModel;
   
   if (!apiKey) throw new Error('API key missing in settings.');
 
@@ -91,6 +93,7 @@ async function performAPIRequest(text, model, temperature, apiKey) {
   try {
     const response = await fetch(OPENROUTER_API_URL, {
       method: 'POST',
+      credentials: 'omit',
       headers: {
         'Authorization': `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
@@ -99,16 +102,23 @@ async function performAPIRequest(text, model, temperature, apiKey) {
       body: JSON.stringify({
         model: model,
         messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }],
-        temperature: temperature,
-        response_format: { type: "json_object" }
+        temperature: temperature
       })
     });
 
     if (!response.ok) {
-      if (response.status === 401) throw new Error('Invalid API key');
-      if (response.status === 429) throw new Error('Rate limit exceeded. Please try again.');
-      if (response.status >= 500) throw new Error('Server error. Retrying...');
-      throw new Error(`API error: ${response.status}`);
+      let errorMsg = `API error: ${response.status}`;
+      try {
+        const errorBody = await response.json();
+        errorMsg = errorBody.error?.message || errorBody.message || JSON.stringify(errorBody);
+      } catch (e) {
+        try {
+          const text = await response.text();
+          errorMsg = text || `API error: ${response.status}`;
+        } catch (e2) {}
+      }
+      console.error('OpenRouter Error:', errorMsg);
+      throw new Error(errorMsg);
     }
 
     const data = await response.json();
