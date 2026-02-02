@@ -60,11 +60,31 @@
       setTimeout(() => {
         const selection = window.getSelection();
         const selectedText = selection.toString().trim();
-        if (selectedText.length > 2 && !isDashboardOpen) {
-          activeInput = isTextInput(e.target) ? e.target : document.body;
-          requestCheck(selectedText, activeInput, true);
+        if (selectedText.length > 2) {
+          let targetInput = e.target;
+          
+          if (!isTextInput(targetInput)) {
+            if (selection.anchorNode) {
+              let node = selection.anchorNode.nodeType === Node.TEXT_NODE 
+                ? selection.anchorNode.parentElement 
+                : selection.anchorNode;
+              
+              while (node && !isTextInput(node)) {
+                node = node.parentElement;
+              }
+              
+              if (node && isTextInput(node)) {
+                targetInput = node;
+              }
+            }
+          }
+          
+          if (isTextInput(targetInput)) {
+            activeInput = targetInput;
+            requestCheck(selectedText, activeInput, true);
+          }
         }
-      }, 10);
+      }, 50);
     });
 
     document.addEventListener('keydown', (e) => {
@@ -243,6 +263,68 @@
     const wrapper = document.createElement('div');
     wrapper.className = 'ai-main-wrapper';
     container.appendChild(wrapper);
+
+    const modelSection = document.createElement('div');
+    modelSection.className = 'ai-model-section';
+    modelSection.innerHTML = `
+      <div class="ai-model-indicator">Currently using: <span class="ai-current-model">Loading...</span></div>
+      <div class="ai-model-dropdown-container">
+        <select id="ai-popup-model-select" class="ai-popup-model-select">
+          <option value="">Loading favorites...</option>
+        </select>
+      </div>
+      <a href="#" class="ai-settings-link" onclick="browser.runtime.sendMessage({type:'OPEN_OPTIONS'}); return false;">More models in settings</a>
+    `;
+    container.appendChild(modelSection);
+
+    browser.storage.local.get(['model', 'modelFavorites'], (res) => {
+      const currentModel = res.model || 'google/gemini-2.0-flash-001';
+      const favorites = res.modelFavorites || [];
+      const select = modelSection.querySelector('#ai-popup-model-select');
+      const indicator = modelSection.querySelector('.ai-current-model');
+
+      const modelNames = {
+        'google/gemini-2.0-flash-001': 'Gemini 2.0 Flash',
+        'meta-llama/llama-3.3-70b-instruct:free': 'Llama 3.3 70B Free',
+        'deepseek/deepseek-v3:free': 'DeepSeek V3 Free',
+        'openai/gpt-4o-mini': 'GPT-4o Mini',
+        'anthropic/claude-sonnet-4': 'Claude 4 Sonnet',
+        'anthropic/claude-opus-4': 'Claude 4 Opus',
+        'qwen/qwen3-235b-a22b-2507': 'Qwen3 235B',
+        'google/gemini-2.0-flash-lite-001': 'Gemini 2.0 Flash Lite',
+        'deepseek/deepseek-v3': 'DeepSeek V3',
+        'meta-llama/llama-3.3-70b-instruct': 'Llama 3.3 70B',
+        'google/gemini-2.5-pro': 'Gemini 2.5 Pro',
+        'tngtech/deepseek-r1t2-chimera:free': 'DeepSeek R1T2 Free',
+        'qwen/qwen3-coder:free': 'Qwen3 Coder Free'
+      };
+
+      indicator.textContent = modelNames[currentModel] || currentModel;
+
+      if (favorites.length === 0) {
+        select.innerHTML = '<option value="">No favorites - select in settings</option>';
+      } else {
+        select.innerHTML = '';
+        favorites.forEach(modelId => {
+          const option = document.createElement('option');
+          option.value = modelId;
+          option.textContent = modelNames[modelId] || modelId;
+          if (modelId === currentModel) option.selected = true;
+          select.appendChild(option);
+        });
+
+        select.addEventListener('change', (e) => {
+          const newModel = e.target.value;
+          if (newModel) {
+            browser.storage.local.set({ model: newModel });
+            indicator.textContent = modelNames[newModel] || newModel;
+            const targetInput = activeInput || input;
+            requestCheck(getInputText(targetInput), targetInput, true);
+          }
+        });
+      }
+    });
+
     document.body.appendChild(container);
 
     positionDashboard(container, input);
@@ -339,6 +421,14 @@
 
     // Check if original text still exists
     if (!text.includes(cleanOriginal)) {
+      showErrorToast(
+        'Text was changed. Suggestion no longer applies.',
+        input,
+        {
+          action: 'Refresh',
+          onClick: () => requestCheck(getInputText(input), input, true)
+        }
+      );
       el.classList.add('removing');
       setTimeout(() => el.remove(), 200);
       return;
@@ -346,31 +436,22 @@
 
     let replaced = false;
 
-    // Priority 1: Check if selection contains the original text
-    const selection = window.getSelection();
-    if (selection.rangeCount > 0 && selection.toString().includes(cleanOriginal)) {
-      // Replace only the selected portion
-      const range = selection.getRangeAt(0);
-      range.deleteContents();
-      range.insertNode(document.createTextNode(clean));
-      replaced = true;
-    }
-    // Priority 2: For input fields, replace at cursor position
-    else if (input.selectionStart !== undefined) {
+    // Priority 1: For input/textarea fields, use value-based replacement
+    if (input.selectionStart !== undefined) {
       const start = input.selectionStart;
       const end = input.selectionEnd;
-      const textBefore = text.substring(0, start);
-      const textAfter = text.substring(end);
       const selectedText = text.substring(start, end);
 
-      if (selectedText === cleanOriginal || selectedText.includes(cleanOriginal)) {
-        const newText = text.substring(0, start) + clean + text.substring(end);
+      // Check if user has text selected that matches
+      if (selectedText.length > 0 && selectedText.includes(cleanOriginal)) {
+        // Replace only the selected portion
+        const newText = text.substring(0, start) + selectedText.replace(cleanOriginal, clean) + text.substring(end);
         input.value = newText;
         input.setSelectionRange(start, start + clean.length);
         replaced = true;
       } else {
-        // Find nearest occurrence to cursor
-        const idx = text.indexOf(cleanOriginal, start);
+        // Find first occurrence in entire text
+        const idx = text.indexOf(cleanOriginal);
         if (idx !== -1) {
           const newText = text.substring(0, idx) + clean + text.substring(idx + cleanOriginal.length);
           input.value = newText;
@@ -379,29 +460,44 @@
         }
       }
     }
-    // Priority 3: For contenteditable, replace at cursor
+    // Priority 2: For contenteditable, use text-based replacement
     else if (input.isContentEditable) {
+      // Check if there's a selection within this contenteditable
       const sel = window.getSelection();
-      if (sel.rangeCount > 0) {
-        const range = sel.getRangeAt(0);
-        const container = range.startContainer;
-        const offset = range.startOffset;
-
-        if (container.nodeType === Node.TEXT_NODE) {
-          const before = container.textContent.substring(0, offset);
-          const after = container.textContent.substring(offset);
-          if (before.endsWith(cleanOriginal) || after.startsWith(cleanOriginal)) {
-            const beforeIdx = before.lastIndexOf(cleanOriginal);
-            if (beforeIdx !== -1) {
-              container.textContent = before.substring(0, beforeIdx) + clean + after;
-              const newRange = document.createRange();
-              newRange.setStart(container, beforeIdx);
-              newRange.setEnd(container, beforeIdx + clean.length);
-              sel.removeAllRanges();
-              sel.addRange(newRange);
-              replaced = true;
-            }
-          }
+      const selectedText = sel.toString().trim();
+      let idx = -1;
+      
+      if (selectedText.length > 0 && selectedText.includes(cleanOriginal) && 
+          input.contains(sel.anchorNode)) {
+        // User has selected text within this input - find where it is
+        idx = text.indexOf(selectedText);
+        if (idx !== -1) {
+          const newSelectedText = selectedText.replace(cleanOriginal, clean);
+          const newText = text.substring(0, idx) + newSelectedText + text.substring(idx + selectedText.length);
+          input.textContent = newText;
+          replaced = true;
+        }
+      } else {
+        // No selection, find first occurrence
+        idx = text.indexOf(cleanOriginal);
+        if (idx !== -1) {
+          const newText = text.substring(0, idx) + clean + text.substring(idx + cleanOriginal.length);
+          input.textContent = newText;
+          replaced = true;
+        }
+      }
+      
+      // Try to set cursor position
+      if (replaced && idx !== -1) {
+        try {
+          const range = document.createRange();
+          const textNode = input.firstChild || input.appendChild(document.createTextNode(''));
+          range.setStart(textNode, idx);
+          range.setEnd(textNode, idx + clean.length);
+          sel.removeAllRanges();
+          sel.addRange(range);
+        } catch (e) {
+          console.warn('Could not set selection after replacement:', e);
         }
       }
     }
@@ -422,7 +518,7 @@
 
     if (replaced) {
       input.dispatchEvent(new Event('input', { bubbles: true }));
-      showReplacementFlash(input, clean);
+      showReplacementFlash(input, clean, cleanOriginal);
     }
 
     el.classList.add('removing');
@@ -432,42 +528,141 @@
     }, 200);
   }
 
-  function showReplacementFlash(input, replacementText) {
+  function showErrorToast(message, input, options = {}) {
+    const toast = document.createElement('div');
+    toast.className = 'ai-error-toast';
+    toast.innerHTML = `
+      <div class="ai-error-toast-content">
+        <span class="ai-error-toast-icon">⚠️</span>
+        <span class="ai-error-toast-message">${message}</span>
+      </div>
+      ${options.action ? `<button class="ai-error-toast-action">${options.action}</button>` : ''}
+    `;
+    
+    const inputRect = input.getBoundingClientRect();
+    const toastWidth = 320;
+    
+    let top = inputRect.bottom + window.scrollY + 10;
+    let left = inputRect.left + window.scrollX + (inputRect.width / 2) - (toastWidth / 2);
+    
+    if (left < 10) left = 10;
+    if (left + toastWidth > window.innerWidth - 10) {
+      left = window.innerWidth - toastWidth - 10;
+    }
+    
+    toast.style.cssText = `
+      position: absolute;
+      top: ${top}px;
+      left: ${left}px;
+      background: rgba(251, 146, 60, 0.95);
+      color: white;
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      z-index: 2147483648;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+      max-width: ${toastWidth}px;
+      animation: flashFadeInOut 4s ease-out forwards;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    `;
+    
+    document.body.appendChild(toast);
+    
+    if (options.onClick) {
+      const actionBtn = toast.querySelector('.ai-error-toast-action');
+      if (actionBtn) {
+        actionBtn.onclick = () => {
+          options.onClick();
+          toast.remove();
+        };
+      }
+    }
+    
+    const closeToast = () => toast.remove();
+    toast.onclick = closeToast;
+    
+    setTimeout(closeToast, 4000);
+  }
+
+  function showReplacementFlash(input, replacementText, originalText = '') {
     const flash = document.createElement('div');
     flash.className = 'ai-replacement-flash';
-    flash.textContent = '✓ ' + replacementText;
+    
+    const truncate = (text, maxLen = 30) => {
+      if (!text) return '';
+      return text.length > maxLen ? text.substring(0, maxLen) + '...' : text;
+    };
+    
+    if (originalText) {
+      flash.innerHTML = `<span style="text-decoration: line-through; opacity: 0.7;">${truncate(originalText)}</span> → <span>${truncate(replacementText)}</span>`;
+    } else {
+      flash.textContent = '✓ ' + truncate(replacementText);
+    }
+    
+    const inputRect = input.getBoundingClientRect();
+    const flashWidth = 300;
+    const flashHeight = 50;
+    
+    let top = inputRect.bottom + window.scrollY + 10;
+    let left = inputRect.left + window.scrollX + (inputRect.width / 2) - (flashWidth / 2);
+    
+    if (top + flashHeight > window.innerHeight + window.scrollY - 20) {
+      top = inputRect.top + window.scrollY - flashHeight - 10;
+    }
+    
+    if (left < 10) left = 10;
+    if (left + flashWidth > window.innerWidth - 10) {
+      left = window.innerWidth - flashWidth - 10;
+    }
+    
     flash.style.cssText = `
-      position: fixed;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
+      position: absolute;
+      top: ${top}px;
+      left: ${left}px;
       background: rgba(34, 197, 94, 0.95);
       color: white;
-      padding: 12px 24px;
+      padding: 12px 20px;
       border-radius: 8px;
-      font-size: 14px;
-      font-weight: 600;
+      font-size: 13px;
+      font-weight: 500;
       z-index: 2147483648;
       pointer-events: none;
-      animation: flashPopIn 0.3s ease-out forwards;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+      max-width: ${flashWidth}px;
+      animation: flashFadeInOut 2s ease-out forwards;
     `;
     document.body.appendChild(flash);
 
-    // Add animation keyframes
     if (!document.getElementById('flash-styles')) {
       const style = document.createElement('style');
       style.id = 'flash-styles';
       style.textContent = `
-        @keyframes flashPopIn {
-          0% { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
-          50% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
-          100% { opacity: 0; transform: translate(-50%, -50%) scale(1); }
+        @keyframes flashFadeInOut {
+          0% { opacity: 0; transform: translateY(-5px); }
+          10% { opacity: 1; transform: translateY(0); }
+          85% { opacity: 1; transform: translateY(0); }
+          100% { opacity: 0; transform: translateY(-5px); }
+        }
+        
+        @media (prefers-reduced-motion: reduce) {
+          .ai-replacement-flash {
+            animation: flashFadeInOutSimple 2s ease-out forwards !important;
+          }
+          @keyframes flashFadeInOutSimple {
+            0% { opacity: 0; }
+            10% { opacity: 1; }
+            85% { opacity: 1; }
+            100% { opacity: 0; }
+          }
         }
       `;
       document.head.appendChild(style);
     }
 
-    setTimeout(() => flash.remove(), 800);
+    setTimeout(() => flash.remove(), 2000);
   }
 
   function positionDashboard(popup, input) {

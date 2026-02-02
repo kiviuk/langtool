@@ -7,6 +7,10 @@ const MAX_RETRIES = 2;
 const RETRY_DELAY = 1000;
 
 browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message.type === 'OPEN_OPTIONS') {
+    browser.runtime.openOptionsPage();
+    return;
+  }
   if (message.type === 'CHECK_TEXT') {
     checkTextWithAI(message.text, message.context)
       .then(result => sendResponse({ success: true, result }))

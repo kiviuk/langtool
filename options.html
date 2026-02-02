@@ -137,10 +137,204 @@
       color: #333;
     }
 
-    .success {
-      padding: 12px;
+    #model-selector-container {
+      position: relative;
+    }
+
+    #model-selector-container select {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ddd;
       border-radius: 6px;
+      font-size: 14px;
+      box-sizing: border-box;
+    }
+
+    #favorites-list {
+      margin-top: 12px;
+      padding: 12px;
+      background: #f8fafc;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+    }
+
+    #favorites-list:empty {
+      display: none;
+    }
+
+    .favorite-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      margin: 4px 0;
+      background: white;
+      border-radius: 6px;
+      border: 1px solid #e2e8f0;
+    }
+
+    .favorite-item-name {
+      font-size: 13px;
+      color: #334155;
+      font-weight: 500;
+    }
+
+    .favorite-remove {
+      background: none;
+      border: none;
+      color: #94a3b8;
+      cursor: pointer;
+      font-size: 14px;
+      padding: 4px 8px;
+    }
+
+    .favorite-remove:hover {
+      color: #ef4444;
+    }
+
+    .fav-star {
+      cursor: pointer;
+      color: #9ca3af;
+      font-size: 14px;
+      margin-right: 8px;
+      transition: color 0.2s;
+    }
+
+    .fav-star:hover {
+      color: #fbbf24;
+    }
+
+    .fav-star.active {
+      color: #f59e0b;
+    }
+
+    .fav-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .fav-header-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .clear-favs {
+      background: none;
+      border: none;
+      color: #94a3b8;
+      font-size: 11px;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    .clear-favs:hover {
+      color: #64748b;
+    }
+
+    .favorites-manager {
       margin-top: 16px;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px;
+      background: #f9fafb;
+    }
+
+    .favorites-summary {
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      color: #475569;
+      user-select: none;
+      list-style: none;
+      padding: 4px;
+      margin-bottom: 12px;
+    }
+
+    .favorites-summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .favorites-summary:hover {
+      color: #1e293b;
+    }
+
+    #model-stars-container {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .model-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .model-group-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+
+    .model-star-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      background: white;
+      border-radius: 6px;
+      border: 1px solid #e2e8f0;
+      transition: all 0.2s;
+    }
+
+    .model-star-item:hover {
+      border-color: #cbd5e1;
+      background: #f8fafc;
+    }
+
+    .model-star-btn {
+      background: none;
+      border: none;
+      font-size: 16px;
+      cursor: pointer;
+      padding: 0;
+      margin: 0;
+      color: #cbd5e1;
+      transition: all 0.2s;
+      flex-shrink: 0;
+    }
+
+    .model-star-btn:hover {
+      color: #fbbf24;
+      transform: scale(1.2);
+    }
+
+    .model-star-btn.active {
+      color: #f59e0b;
+    }
+
+    .model-star-btn:disabled {
+      cursor: not-allowed;
+      opacity: 0.3;
+    }
+
+    .model-star-btn:disabled:hover {
+      color: #cbd5e1;
+      transform: none;
+    }
+
+    .model-star-name {
+      font-size: 13px;
+      color: #334155;
+      flex: 1;
     }
   </style>
 </head>
@@ -165,57 +359,65 @@
       </div>
       
       <div class="form-group">
-        <label for="model">AI Model</label>
-        <select id="model">
-          <optgroup label="🆓 Free Models">
-            <option value="meta-llama/llama-3.3-70b-instruct:free">
-              Llama 3.3 70B (FREE) - Strong open model
-            </option>
-            <option value="deepseek/deepseek-v3:free">
-              DeepSeek V3 (FREE) - Very capable, cheap
-            </option>
-            <option value="tngtech/deepseek-r1t2-chimera:free">
-              DeepSeek R1T2 (FREE) - Creative/story focused
-            </option>
-            <option value="qwen/qwen3-coder:free">
-              Qwen3 Coder (FREE) - Coding specialist
-            </option>
-            <option value="google/gemini-2.0-flash-lite-001">
-              Gemini 2.0 Flash Lite - Fast & lightweight
-            </option>
-          </optgroup>
+        <label>AI Model</label>
+        <div id="model-selector-container">
+          <select id="model">
+            <optgroup label="🆓 Free Models">
+              <option value="meta-llama/llama-3.3-70b-instruct:free">
+                Llama 3.3 70B (FREE) - Strong open model
+              </option>
+              <option value="deepseek/deepseek-v3:free">
+                DeepSeek V3 (FREE) - Very capable, cheap
+              </option>
+              <option value="tngtech/deepseek-r1t2-chimera:free">
+                DeepSeek R1T2 (FREE) - Creative/story focused
+              </option>
+              <option value="qwen/qwen3-coder:free">
+                Qwen3 Coder (FREE) - Coding specialist
+              </option>
+              <option value="google/gemini-2.0-flash-lite-001">
+                Gemini 2.0 Flash Lite - Fast & lightweight
+              </option>
+            </optgroup>
 
-          <optgroup label="⚖️ Balanced (Quality + Speed)">
-            <option value="google/gemini-2.0-flash-001">
-              Gemini 2.0 Flash - Fast, 1M context, multimodal
-            </option>
-            <option value="deepseek/deepseek-v3">
-              DeepSeek V3 - Very cheap & capable
-            </option>
-            <option value="meta-llama/llama-3.3-70b-instruct">
-              Llama 3.3 70B - Strong open model, good price
-            </option>
-            <option value="qwen/qwen3-235b-a22b-2507">
-              Qwen3 235B - Top open model, frequent updates
-            </option>
-            <option value="openai/gpt-4o-mini">
-              GPT-4o Mini - Reliable, affordable
-            </option>
-          </optgroup>
+            <optgroup label="⚖️ Balanced (Quality + Speed)">
+              <option value="google/gemini-2.0-flash-001">
+                Gemini 2.0 Flash - Fast, 1M context, multimodal
+              </option>
+              <option value="deepseek/deepseek-v3">
+                DeepSeek V3 - Very cheap & capable
+              </option>
+              <option value="meta-llama/llama-3.3-70b-instruct">
+                Llama 3.3 70B - Strong open model, good price
+              </option>
+              <option value="qwen/qwen3-235b-a22b-2507">
+                Qwen3 235B - Top open model, frequent updates
+              </option>
+              <option value="openai/gpt-4o-mini">
+                GPT-4o Mini - Reliable, affordable
+              </option>
+            </optgroup>
 
-          <optgroup label="🏆 Premium Quality">
-            <option value="anthropic/claude-sonnet-4">
-              Claude 4 Sonnet - Best overall quality
-            </option>
-            <option value="anthropic/claude-opus-4">
-              Claude 4 Opus - Maximum quality (expensive)
-            </option>
-            <option value="google/gemini-2.5-pro">
-              Gemini 2.5 Pro - Premium, large context
-            </option>
-          </optgroup>
-        </select>
-        <p class="note">Free models have usage limits and may be slower during peak times.</p>
+            <optgroup label="🏆 Premium Quality">
+              <option value="anthropic/claude-sonnet-4">
+                Claude 4 Sonnet - Best overall quality
+              </option>
+              <option value="anthropic/claude-opus-4">
+                Claude 4 Opus - Maximum quality (expensive)
+              </option>
+              <option value="google/gemini-2.5-pro">
+                Gemini 2.5 Pro - Premium, large context
+              </option>
+            </optgroup>
+          </select>
+          
+          <div id="favorites-list"></div>
+          
+          <details class="favorites-manager" open>
+            <summary class="favorites-summary">⭐ Manage Favorites (Click stars to add up to 5 models)</summary>
+            <div id="model-stars-container"></div>
+          </details>
+        </div>
       </div>
       
       <div class="form-group">
