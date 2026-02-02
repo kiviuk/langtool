@@ -99,7 +99,8 @@ async function performAPIRequest(text, model, temperature, apiKey) {
       body: JSON.stringify({
         model: model,
         messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }],
-        temperature: temperature
+        temperature: temperature,
+        response_format: { type: "json_object" }
       })
     });
 

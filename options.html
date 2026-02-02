@@ -161,23 +161,49 @@
       <div class="form-group">
         <label for="model">AI Model</label>
         <select id="model">
-          <option value="openai/gpt-4o-mini">OpenAI GPT-4o Mini (Fast & Affordable)</option>
-          <option value="openai/gpt-4o">OpenAI GPT-4o (Best Quality)</option>
-          <option value="anthropic/claude-3-haiku">Anthropic Claude 3 Haiku (Fast)</option>
-          <option value="anthropic/claude-3-sonnet">Anthropic Claude 3 Sonnet (Balanced)</option>
-          <option value="anthropic/claude-3-opus">Anthropic Claude 3 Opus (Best Quality)</option>
-          <option value="google/gemini-flash">Google Gemini Flash (Fast)</option>
-          <option value="google/gemini-pro">Google Gemini Pro (Balanced)</option>
-          <option value="meta-llama/llama-3.1-8b">Meta Llama 3.1 8B (Fast & Free-ish)</option>
-          <option value="meta-llama/llama-3.1-70b">Meta Llama 3.1 70B (Better Quality)</option>
-          <option value="z-ai/glm-4.5-air">GLM-4.5-Air (Free)</option>
-          <option value="deepseek/deepseek-r1-0528">DeepSeek R1 (Free)</option>
-          <option value="nvidia/nemotron-3-nano-30b-a3b">NVIDIA Nemotron 3 Nano 30B A3B (Free)</option>
-          <option value="openai/gpt-oss-120b">gpt-oss-120b (Free)</option>
-          <option value="google/gemma-3-27b-it">Gemma 3 (Free)</option>
-          <option value="openai/gpt-oss-20b">gpt-oss-20b (Free)</option>
+          <optgroup label="🆓 Free Models">
+            <option value="google/gemini-2.0-flash" selected>
+              Gemini 2.0 Flash - Fast, 1M context, multimodal
+            </option>
+            <option value="z-ai/glm-4.5-air:free">
+              GLM-4.5 Air - Fast & reliable free tier
+            </option>
+            <option value="tngtech/deepseek-r1t2-chimera:free">
+              DeepSeek R1T2 Chimera - Creative/Story focused
+            </option>
+            <option value="mistralai/devstral-2:free">
+              Devstral 2 - Coding specialist, free tier
+            </option>
+          </optgroup>
+
+          <optgroup label="⚖️ Balanced (Quality + Speed)">
+            <option value="meta-llama/llama-3.3-70b-instruct">
+              Llama 3.3 70B - Strong open model, good price
+            </option>
+            <option value="qwen/qwen3-72b-instruct">
+              Qwen3 72B - Top open model, frequent updates
+            </option>
+            <option value="deepseek/deepseek-v3">
+              DeepSeek V3 - Very cheap & capable
+            </option>
+            <option value="openai/gpt-4o-mini">
+              GPT-4o Mini - Reliable, affordable
+            </option>
+          </optgroup>
+
+          <optgroup label="🏆 Premium Quality">
+            <option value="anthropic/claude-4-sonnet">
+              Claude 4 Sonnet - Best overall quality
+            </option>
+            <option value="google/gemini-2.0-pro">
+              Gemini 2.0 Pro - Premium, large context
+            </option>
+            <option value="anthropic/claude-4-opus">
+              Claude 4 Opus - Maximum quality (expensive)
+            </option>
+          </optgroup>
         </select>
-        <p class="note">Choose a model based on your preference for speed vs quality. Check OpenRouter for current pricing.</p>
+        <p class="note">Choose a model based on your preference for speed vs quality. Free models work without credits. Check OpenRouter for current pricing and availability.</p>
       </div>
       
       <div class="form-group">
