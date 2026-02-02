@@ -26,18 +26,36 @@ This is a vanilla Firefox/Chrome extension with no build system. To test:
 
 **File Structure:**
 - background.js: Service worker, OpenRouter API calls, message handling
-- content.js: Content script (IIFE-wrapped), DOM interaction, UI rendering
-- options.js: Settings page logic
+- shared/models-data.js: Single source of truth for model data (categories, descriptions)
+- shared/models.js: Model access layer with fallback logic
+- content/state.js: Global state management (includes debug flag)
+- content/error-handler.js: Centralized error handling and logging
+- content/request-queue.js: API request queuing with rate limiting
+- content/replacement.js: Text correction application
+- content/input-detection.js: Text input detection and tracking
+- content/ui-dashboard.js: Dashboard UI rendering
+- content/ui-notifications.js: Toast notifications
+- options/options.js: Settings page logic with dynamic model dropdown
 - manifest.json: Extension manifest (JSON, no comments)
 
 **Imports & Modules:**
 - Background script uses `"type": "module"` in manifest.json
 - No external dependencies - use `browser` API for extension functionality
 - Content script wrapped in IIFE: `(function() { 'use strict'; ... })();`
+- Shared modules loaded via `<script>` tags with absolute paths (/shared/models-data.js)
+- Model data exported to `window.AI_WRITING_ASSISTANT_MODELS` for cross-context access
+- Use fallback patterns: `window.AI_WRITING_ASSISTANT_MODELS || MODEL_NAMES`
 
 **Constants:**
 - `UPPER_SNAKE_CASE` for constants: `const DEBOUNCE_DELAY = 800;`, `const CACHE_DURATION = 60000;`
 - Constants declared at file level, before functions
+
+**Model Data:**
+- Single source of truth in `shared/models-data.js` - export to `window.AI_WRITING_ASSISTANT_MODELS`
+- MODEL_CATEGORIES: Array of category objects `{ label: string, models: string[] }`
+- MODEL_DATA: Object mapping model IDs to `{ name: string, description: string, category: string }`
+- Categories: Free, Balanced, Premium
+- Access via `window.AI_WRITING_ASSISTANT.models` in content scripts
 
 **Naming Conventions:**
 - Functions: `camelCase` - `attachInputListener()`, `displaySuggestions()`
@@ -53,6 +71,7 @@ This is a vanilla Firefox/Chrome extension with no build system. To test:
 - Space after keywords: `if (condition) {`, `function name() {`
 - No trailing whitespace
 - Max line length: ~100 characters (soft limit)
+- DO NOT add comments unless explicitly asked
 
 **Types:**
 - Plain JavaScript - no TypeScript, no JSDoc
@@ -60,10 +79,21 @@ This is a vanilla Firefox/Chrome extension with no build system. To test:
 - Default values: `model = 'openai/gpt-4o-mini'`
 
 **Error Handling:**
+- Use `content/error-handler.js` for centralized error handling
+- `logAndNotify(error, context, showToast)` - Logs errors and optionally shows toast
+- `wrapAsync(fn, options)` - Wraps async functions with try-catch
+- `wrapSync(fn, options)` - Wraps sync functions with try-catch
+- `makeSafe(fn, fallback)` - Creates safe functions that never throw
 - Always `catch` promises: `.catch(error => console.error('Error:', error))`
 - Return error messages from background: `{ success: false, error: error.message }`
 - Validate API responses: check for `!response.ok`, empty content, missing fields
 - Graceful fallbacks: JSON parsing has 5-layer fallback, returns empty arrays on failure
+
+**Debug Mode:**
+- Debug flag in `content/state.js` with getter/setter
+- Enable via: `window.AI_WRITING_ASSISTANT.state.debug = true`
+- Use `debugLog(message, data)` in error-handler.js for conditional logging
+- Debug mode outputs detailed logs to console for troubleshooting
 
 **Async Patterns:**
 - Use `async/await` instead of callbacks
@@ -118,6 +148,7 @@ This is a vanilla Firefox/Chrome extension with no build system. To test:
 - MV3 Service Worker limitations: No setInterval, no DOM access in background
 - Content scripts can inject multiple times - use WeakSet to prevent duplicate listeners
 - Always check `document.readyState` before DOM manipulation
+- Use `web_accessible_resources` in manifest.json to share files across contexts
 
 **Message Passing Patterns:**
 - Async responses from background: `return true` in onMessage listener
@@ -151,3 +182,16 @@ This is a vanilla Firefox/Chrome extension with no build system. To test:
   "general_tips": ["..."]
 }
 ```
+
+**Options Page Patterns:**
+- Dynamic model dropdown: Generate HTML from shared data in `shared/models-data.js`
+- Model favorites: Store in `browser.storage.local` with key `favoriteModels`
+- Category rendering: Use MODEL_CATEGORIES for grouped display
+- Model selection: Persist as `selectedModel` in storage
+
+**Polling Best Practices:**
+- Site-specific polling must be wrapped in hostname checks to avoid global overhead
+- Example: YouTube polling only runs on YouTube/YouTube Kids domains
+- Wrap setInterval: `if (location.hostname.includes('example.com')) { setInterval(fn, interval); }`
+- Avoid global intervals that check hostname internally - creates unnecessary timer overhead
+- Use MutationObserver for most dynamic content detection instead of polling

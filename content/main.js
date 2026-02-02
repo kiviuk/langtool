@@ -156,8 +156,9 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
       state.isDragging = false;
     });
 
-    // YouTube polling
-    setInterval(inputDetection.pollForYouTubeInputs, 1500);
+    if (location.hostname.includes('youtube.com') || location.hostname.includes('youtubekids.com')) {
+      setInterval(inputDetection.pollForYouTubeInputs, 1500);
+    }
   }
 
 })();
