@@ -37,11 +37,13 @@ async function checkTextWithAI(text, context = {}) {
   if (!apiKey) throw new Error('API key missing in settings.');
 
   const systemPrompt = `You are a professional writing coach. Analyze text and return ONLY valid JSON.
-  
+
   CRITICAL RULES:
-  1. "suggestion" and "synonym" fields MUST NOT contain emojis, icons, or symbols. They must be plain text only.
-  2. Put emojis ONLY in the "symbol" field for visual display in the dashboard.
-  3. Format:
+  1. If the text is in a foreign language (not English), automatically translate it to English.
+  2. The "original" field should contain the original foreign text, and "suggestion" should contain the English translation.
+  3. "suggestion" and "synonym" fields MUST NOT contain emojis, icons, or symbols. They must be plain text only.
+  4. Put emojis ONLY in the "symbol" field for visual display in the dashboard.
+  5. Format:
   {
     "corrections": [{"original": "...", "suggestion": "plain text only", "explanation": "...", "type": "..."}],
     "rephrasing": [{"original": "...", "alternatives": ["..."]}],

@@ -5,6 +5,7 @@
   const debounceTimers = new WeakMap();
   const DEBOUNCE_DELAY = 800;
   const MIN_LENGTH = 10;
+  const REFRESH_THRESHOLD = 50;
 
   let isDashboardOpen = false;
   let currentResults = null;
@@ -13,6 +14,7 @@
   let isDragging = false;
   let dragX = 0, dragY = 0;
   let savedDashboardPosition = null;
+  let lastCheckedTextLength = 0;
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
@@ -21,63 +23,30 @@
   }
 
   function init() {
-    console.log('AI Writing Assistant: Initializing...');
     processAllInputs();
+    const observer = new MutationObserver(() => processAllInputs());
+    observer.observe(document.body, { childList: true, subtree: true });
 
-    const observer = new MutationObserver(() => {
-      processAllInputs();
-    });
-    
-    observer.observe(document.body, {
-      childList: true,
-      subtree: true
+    document.addEventListener('mouseup', (e) => {
+      if (e.target.closest('#ai-writing-assistant-popup')) return;
+      setTimeout(() => {
+        const selection = window.getSelection();
+        const selectedText = selection.toString().trim();
+        if (selectedText.length > 2 && !isDashboardOpen) {
+          activeInput = isTextInput(e.target) ? e.target : document.body;
+          requestCheck(selectedText, activeInput, true);
+        }
+      }, 10);
     });
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && isDashboardOpen) {
-        hideSuggestions();
-      }
+      if (e.key === 'Escape' && isDashboardOpen) hideSuggestions();
     });
-
-    document.addEventListener('mouseup', (e) => {
-      const selection = window.getSelection();
-      const selectedText = selection.toString().trim();
-      const target = e.target;
-      
-      if (selectedText.length >= MIN_LENGTH && isInTextInput(target)) {
-        let input = target;
-        while (input && !isTextInput(input)) {
-          input = input.parentElement;
-        }
-        
-        if (input) {
-          requestCheck(selectedText, input);
-        }
-      }
-    }, { capture: true });
-
-    window.addEventListener('resize', () => {
-      if (activeInput && currentResults) {
-        showIndicator(activeInput, currentResults);
-      }
-    });
-
-    window.addEventListener('scroll', () => {
-      if (isDragging) return;
-      if (isDashboardOpen && activeInput) {
-        const popup = document.getElementById('ai-writing-assistant-popup');
-        if (popup) {
-          positionDashboard(popup, activeInput);
-        }
-      }
-    }, { passive: true });
 
     document.addEventListener('mousemove', (e) => {
       if (!isDragging) return;
       const popup = document.getElementById('ai-writing-assistant-popup');
       if (!popup) return;
-
-      popup.classList.add('dragging');
       popup.setAttribute('data-dragged', 'true');
       popup.style.left = (e.clientX - dragX) + 'px';
       popup.style.top = (e.clientY - dragY) + 'px';
@@ -90,302 +59,87 @@
         const popup = document.getElementById('ai-writing-assistant-popup');
         if (popup) {
           const rect = popup.getBoundingClientRect();
-          const safePos = clampPosition(rect.top, rect.left, rect.width, rect.height);
-          popup.style.top = safePos.top;
-          popup.style.left = safePos.left;
-          savedDashboardPosition = safePos;
-          popup.setAttribute('data-dragged', 'true');
+          savedDashboardPosition = clampPosition(rect.top, rect.left, rect.width, rect.height);
+          popup.style.top = savedDashboardPosition.top;
+          popup.style.left = savedDashboardPosition.left;
         }
       }
       isDragging = false;
-      document.body.style.userSelect = '';
     });
-  }
-
-  function isTextInput(element) {
-    if (!element || element.nodeType !== Node.ELEMENT_NODE) return false;
-    const tagName = element.tagName?.toLowerCase();
-    const isInput = tagName === 'input' && 
-      ['text', 'search', 'email', 'url'].includes(element.type);
-    const isTextarea = tagName === 'textarea';
-    const isContentEditable = element.isContentEditable;
-    return isInput || isTextarea || isContentEditable;
-  }
-
-  function isInTextInput(element) {
-    let current = element;
-    while (current && current !== document.body) {
-      if (isTextInput(current)) {
-        return true;
-      }
-      current = current.parentElement;
-    }
-    return false;
-  }
-
-  function processAllInputs() {
-    const inputs = document.querySelectorAll('input[type="text"], input[type="search"], input[type="email"], input[type="url"], textarea, [contenteditable="true"]');
-    inputs.forEach(attachInputListener);
   }
 
   function attachInputListener(input) {
     if (processedInputs.has(input)) return;
     processedInputs.add(input);
-
     input.addEventListener('input', () => {
-      if (debounceTimers.has(input)) {
-        clearTimeout(debounceTimers.get(input));
-      }
+      activeInput = input;
+      if (debounceTimers.has(input)) clearTimeout(debounceTimers.get(input));
       const timer = setTimeout(() => handleTextInput(input), DEBOUNCE_DELAY);
       debounceTimers.set(input, timer);
     });
-
     input.addEventListener('blur', () => {
-      setTimeout(() => {
-        if (!isDashboardOpen) {
-          hideIndicator();
-        }
-      }, 200);
+      setTimeout(() => { if (!isDashboardOpen) hideIndicator(); }, 200);
     });
-
-    input.addEventListener('mouseup', (e) => {
-      const selection = window.getSelection();
-      const selectedText = selection.toString().trim();
-      
-      if (selectedText.length >= MIN_LENGTH && isSelectionInInput(input, selection)) {
-        requestCheck(selectedText, input);
-      }
-    }, { capture: true });
-
-    input.addEventListener('dblclick', () => {
-      const text = getInputText(input);
-      if (text.length >= MIN_LENGTH) {
-        requestCheck(text, input);
-      }
-    }, { capture: true });
-  }
-
-  function isSelectionInInput(input, selection) {
-    if (selection.rangeCount === 0) return false;
-    
-    const range = selection.getRangeAt(0);
-    let node = range.commonAncestorContainer;
-    
-    if (node.nodeType === Node.TEXT_NODE) {
-      node = node.parentNode;
-    }
-    
-    return input === node || input.contains(node);
-  }
-
-  function getInputText(input) {
-    if (input.isContentEditable) {
-      return input.innerText || input.textContent || '';
-    }
-    return input.value || '';
-  }
-
-  function stripEmojis(text) {
-    return text.replace(/([\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD00-\uDFFF])/g, '').trim();
   }
 
   function handleTextInput(input) {
-    if (isDashboardOpen) return;
-
     const text = getInputText(input);
-    if (text.length < MIN_LENGTH) {
-      hideIndicator();
+    if (isDashboardOpen) {
+      const delta = Math.abs(text.length - lastCheckedTextLength);
+      if (delta > REFRESH_THRESHOLD) requestCheck(text, input);
       return;
     }
+    if (text.length < MIN_LENGTH) { hideIndicator(); return; }
     requestCheck(text, input);
   }
 
   async function requestCheck(text, input, isForced = false) {
     if (isChecking && !isForced) return;
+    if (isForced && !isDashboardOpen) displaySuggestions({ corrections: [], rephrasing: [], vocabulary: [] }, input);
     
     isChecking = true;
-    
     const container = document.getElementById('ai-writing-assistant-popup');
     if (container) {
       container.querySelector('.ai-main-wrapper').classList.add('ai-loading-state');
-      const refreshBtn = container.querySelector('.ai-refresh-btn');
-      if (refreshBtn) refreshBtn.innerHTML = '<div class="ai-loading-spinner"></div>';
+      const rb = container.querySelector('.ai-refresh-btn');
+      if (rb) rb.innerHTML = '<div class="ai-loading-spinner"></div>';
     }
 
     try {
       const response = await browser.runtime.sendMessage({
-        type: 'CHECK_TEXT',
-        text: text,
-        context: { paragraph: text },
-        force: isForced
+        type: 'CHECK_TEXT', text: text, context: { paragraph: text, force: isForced }
       });
-
       if (response.success && response.result) {
         currentResults = response.result;
-        if (isDashboardOpen) {
-          renderDashboardContent(response.result, input);
-        } else {
-          showIndicator(input, response.result);
-        }
+        lastCheckedTextLength = text.length;
+        if (isDashboardOpen) renderDashboardContent(response.result, input);
+        else showIndicator(input, response.result);
       }
-    } catch (error) {
-      console.error('Error:', error);
     } finally {
       isChecking = false;
       if (container) {
         container.querySelector('.ai-main-wrapper').classList.remove('ai-loading-state');
-        const refreshBtn = container.querySelector('.ai-refresh-btn');
-        if (refreshBtn) refreshBtn.innerHTML = '🔄';
+        const rb = container.querySelector('.ai-refresh-btn');
+        if (rb) rb.innerHTML = '🔄';
       }
-    }
-  }
-
-  function showIndicator(input, result) {
-    hideIndicator();
-
-    const totalIssues = (result.corrections?.length || 0) + 
-                        (result.vocabulary?.length || 0) + 
-                        (result.rephrasing?.length || 0);
-    if (totalIssues === 0) return;
-
-    const indicator = document.createElement('div');
-    indicator.id = 'ai-indicator';
-    indicator.className = 'ai-status-indicator has-errors';
-    indicator.textContent = totalIssues > 99 ? '99+' : totalIssues;
-    
-    positionIndicator(indicator, input);
-    
-    indicator.onclick = (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (e.shiftKey) {
-        savedDashboardPosition = null;
-        const popup = document.getElementById('ai-writing-assistant-popup');
-        if (popup) {
-          popup.setAttribute('data-dragged', 'false');
-        }
-        if (isDashboardOpen && activeInput) {
-          positionDashboard(popup, activeInput);
-        }
-      } else if (isDashboardOpen) {
-        hideSuggestions();
-      } else {
-        displaySuggestions(currentResults, input);
-      }
-    };
-
-    indicator.ondblclick = (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      savedDashboardPosition = null;
-      const popup = document.getElementById('ai-writing-assistant-popup');
-      if (popup) {
-        popup.removeAttribute('data-dragged');
-        positionDashboard(popup, input);
-      }
-    };
-
-    document.body.appendChild(indicator);
-  }
-
-  function positionIndicator(indicator, input) {
-    const scrollX = window.scrollX || document.documentElement.scrollLeft;
-    const scrollY = window.scrollY || document.documentElement.scrollTop;
-    
-    let x, y;
-
-    if (input.isContentEditable) {
-      const selection = window.getSelection();
-      if (selection.rangeCount > 0) {
-        const range = selection.getRangeAt(0);
-        let rect = range.getBoundingClientRect();
-        
-        if (rect.width === 0) {
-          const tempSpan = document.createElement('span');
-          range.insertNode(tempSpan);
-          rect = tempSpan.getBoundingClientRect();
-          tempSpan.remove();
-        }
-        
-        x = rect.right + scrollX;
-        y = rect.top + scrollY;
-      }
-    } else {
-      const caret = getCaretCoordinates(input, input.selectionStart);
-      const rect = input.getBoundingClientRect();
-      x = rect.left + caret.left + scrollX;
-      y = rect.top + caret.top + scrollY;
-    }
-
-    if (x !== undefined && y !== undefined) {
-      indicator.style.top = (y - 25) + 'px';
-      indicator.style.left = (x + 10) + 'px';
-    }
-  }
-
-  function getCaretCoordinates(element, position) {
-    const properties = [
-      'direction', 'boxSizing', 'width', 'height', 'overflowX', 'overflowY',
-      'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth',
-      'borderStyle', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
-      'fontStyle', 'fontVariant', 'fontWeight', 'fontStretch', 'fontSize',
-      'fontSizeAdjust', 'lineHeight', 'fontFamily', 'textAlign', 'textTransform',
-      'textIndent', 'textDecoration', 'letterSpacing', 'wordSpacing'
-    ];
-
-    const div = document.createElement('div');
-    div.style.position = 'absolute';
-    div.style.visibility = 'hidden';
-    div.style.whiteSpace = 'pre-wrap';
-    div.style.wordWrap = 'break-word';
-    document.body.appendChild(div);
-
-    const style = window.getComputedStyle(element);
-    properties.forEach(prop => { div.style[prop] = style[prop]; });
-
-    div.textContent = element.value.substring(0, position);
-    const span = document.createElement('span');
-    span.textContent = element.value.substring(position) || '.';
-    div.appendChild(span);
-
-    const result = {
-      top: span.offsetTop + parseInt(style.borderTopWidth),
-      left: span.offsetLeft + parseInt(style.borderLeftWidth),
-      lineHeight: parseInt(style.lineHeight)
-    };
-    document.body.removeChild(div);
-    return result;
-  }
-
-  function hideIndicator() {
-    const existing = document.getElementById('ai-indicator');
-    if (existing) {
-      existing.remove();
     }
   }
 
   function displaySuggestions(result, input) {
-    const existing = document.getElementById('ai-writing-assistant-popup');
-    if (existing) existing.remove();
-
-    if (!result) return;
-
+    hideSuggestions();
     isDashboardOpen = true;
-
-    const container = createSuggestionContainer();
-    container.classList.add('show');
+    const container = document.createElement('div');
+    container.className = 'ai-writing-suggestions show';
+    container.id = 'ai-writing-assistant-popup';
 
     const header = document.createElement('div');
     header.className = 'ai-popup-header draggable-header';
     header.innerHTML = `
-      <div style="display: flex; align-items: center; pointer-events: none;">
-        <span class="ai-header-title">Writing Intelligence</span>
-      </div>
-      <div style="display: flex; align-items: center;">
-        <button class="ai-refresh-btn" title="Manual Refresh">🔄</button>
-        <button class="ai-close-btn" title="Close (ESC)">✕</button>
-      </div>
-    `;
+      <div style="pointer-events:none"><span class="ai-header-title">Writing Intelligence</span></div>
+      <div style="display:flex; align-items:center;">
+        <button class="ai-refresh-btn">🔄</button>
+        <button class="ai-close-btn">✕</button>
+      </div>`;
     
     header.onmousedown = (e) => {
       if (e.target.tagName === 'BUTTON') return;
@@ -395,13 +149,11 @@
       dragY = e.clientY - rect.top;
       document.body.style.userSelect = 'none';
     };
-    
     header.querySelector('.ai-refresh-btn').onclick = (e) => {
       e.stopPropagation();
-      const text = getInputText(input);
-      requestCheck(text, input, true);
+      const targetInput = activeInput || input;
+      requestCheck(getInputText(targetInput), targetInput, true);
     };
-    
     header.querySelector('.ai-close-btn').onclick = (e) => {
       e.stopPropagation();
       hideSuggestions();
@@ -411,297 +163,175 @@
     const wrapper = document.createElement('div');
     wrapper.className = 'ai-main-wrapper';
     container.appendChild(wrapper);
-
     document.body.appendChild(container);
-    
+
     positionDashboard(container, input);
     renderDashboardContent(result, input);
-  }
-
-  function clampPosition(top, left, width, height) {
-    const margin = 20;
-    const headerHeight = 40;
-    
-    const viewportWidth = window.innerWidth;
-    const viewportHeight = window.innerHeight;
-
-    let safeLeft = Math.max(50 - width, Math.min(left, viewportWidth - 50));
-    let safeTop = Math.max(0, Math.min(top, viewportHeight - headerHeight));
-
-    return {
-      top: safeTop + 'px',
-      left: safeLeft + 'px'
-    };
-  }
-
-  function positionDashboard(popup, input) {
-    const popupWidth = 500;
-    const popupHeight = 400;
-
-    if (savedDashboardPosition) {
-      const validated = clampPosition(
-        parseInt(savedDashboardPosition.top),
-        parseInt(savedDashboardPosition.left),
-        popupWidth,
-        popupHeight
-      );
-      popup.style.top = validated.top;
-      popup.style.left = validated.left;
-      popup.setAttribute('data-dragged', 'true');
-      return;
-    }
-
-    const scrollX = window.scrollX || document.documentElement.scrollLeft;
-    const scrollY = window.scrollY || document.documentElement.scrollTop;
-    const viewportWidth = window.innerWidth;
-    const viewportHeight = window.innerHeight;
-    
-    let anchorTop, anchorLeft, lineHeight;
-
-    if (input.isContentEditable) {
-      const selection = window.getSelection();
-      if (selection.rangeCount > 0) {
-        const range = selection.getRangeAt(0);
-        let rect = range.getBoundingClientRect();
-        if (rect.height === 0) {
-          const temp = document.createElement('span');
-          range.insertNode(temp);
-          rect = temp.getBoundingClientRect();
-          temp.remove();
-        }
-        anchorTop = rect.bottom + scrollY;
-        anchorLeft = rect.left + scrollX;
-        lineHeight = rect.height || 20;
-      }
-    } else {
-      const caret = getCaretCoordinates(input, input.selectionStart);
-      const rect = input.getBoundingClientRect();
-      anchorTop = rect.top + caret.top + scrollY;
-      anchorLeft = rect.left + caret.left + scrollX;
-      lineHeight = caret.lineHeight || 20;
-    }
-    
-    let left = anchorLeft - (popupWidth / 2);
-    let top = anchorTop + 15;
-
-    if (left < 10) left = 10;
-    if (left + popupWidth > viewportWidth - 10) {
-      left = viewportWidth - popupWidth - 10;
-    }
-
-    const spaceBelow = viewportHeight - (anchorTop - scrollY);
-    if (spaceBelow < popupHeight + 50) {
-      top = anchorTop - popupHeight - 30;
-      popup.classList.add('position-above');
-    } else {
-      popup.classList.remove('position-above');
-    }
-
-    popup.style.top = top + 'px';
-    popup.style.left = left + 'px';
   }
 
   function renderDashboardContent(result, input) {
     const container = document.getElementById('ai-writing-assistant-popup');
     if (!container) return;
-
     const wrapper = container.querySelector('.ai-main-wrapper');
-    if (!wrapper) return;
-
     wrapper.innerHTML = '';
 
     const leftCol = document.createElement('div');
     leftCol.className = 'ai-col-left';
 
     if (result.corrections?.length > 0) {
-      const section = createSection('Fixes');
-      result.corrections.forEach(correction => {
-        const item = createCorrectionItem(correction, input);
-        section.appendChild(item);
-      });
-      leftCol.appendChild(section);
+      const sec = createSection('Fixes');
+      result.corrections.forEach(c => sec.appendChild(createCorrectionItem(c, input)));
+      leftCol.appendChild(sec);
     }
-
     if (result.rephrasing?.length > 0) {
-      const section = createSection('Rephrase');
-      result.rephrasing.forEach(rephrase => {
-        const item = createRephraseItem(rephrase, input);
-        section.appendChild(item);
-      });
-      leftCol.appendChild(section);
+      const sec = createSection('Rephrase');
+      result.rephrasing.forEach(r => sec.appendChild(createRephraseItem(r, input)));
+      leftCol.appendChild(sec);
     }
-
-    if (result.corrections?.length === 0 && result.rephrasing?.length === 0 && result.vocabulary?.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'empty-state';
-      empty.innerHTML = `
-        <p>All clear! ✨</p>
-        <button class="all-clear-refresh" id="manual-check-trigger">Check for new issues</button>
-      `;
-      leftCol.appendChild(empty);
-      const trigger = empty.querySelector('#manual-check-trigger');
-      if (trigger) {
-        trigger.onclick = () => {
-          requestCheck(getInputText(input), input, true);
-        };
-      }
-    } else if (result.corrections?.length === 0 && result.rephrasing?.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'empty-state';
-      empty.textContent = 'No grammar issues found.';
-      leftCol.appendChild(empty);
+    if (!result.corrections?.length && !result.rephrasing?.length) {
+      leftCol.innerHTML = `<div class="empty-state"><p>All clear! ✨</p><button class="all-clear-refresh" id="force-check">Manual Refresh</button></div>`;
+      leftCol.querySelector('#force-check').onclick = () => requestCheck(getInputText(input), input, true);
     }
-
     wrapper.appendChild(leftCol);
 
     const rightCol = document.createElement('div');
     rightCol.className = 'ai-col-right';
-
-    const vocabTitle = document.createElement('div');
-    vocabTitle.className = 'section-title';
-    vocabTitle.textContent = 'Vocabulary Insights';
-    rightCol.appendChild(vocabTitle);
-
+    rightCol.innerHTML = '<div class="section-title">Vocabulary</div>';
     if (result.vocabulary?.length > 0) {
       result.vocabulary.forEach(item => {
-        const vocabCard = document.createElement('div');
-        vocabCard.className = 'vocab-card';
-        vocabCard.title = item.context;
-        vocabCard.innerHTML = `
-          <div class="vocab-symbol">${item.symbol || '📖'}</div>
-          <div class="vocab-info">
-            <div class="vocab-original">${item.word}</div>
-            <div class="vocab-synonym">Try: <strong>${item.synonym}</strong></div>
-          </div>
-        `;
-        vocabCard.onclick = (e) => {
-          e.stopPropagation();
-          applyCorrection(input, item.word, item.synonym, vocabCard);
-        };
-        rightCol.appendChild(vocabCard);
+        const card = document.createElement('div');
+        card.className = 'vocab-card';
+        card.innerHTML = `<div class="vocab-symbol">${item.symbol || '📖'}</div><div class="vocab-info"><div class="vocab-original">${item.word}</div><div class="vocab-synonym">Try: <strong>${item.synonym}</strong></div></div>`;
+        card.onclick = () => applyCorrection(input, item.word, item.synonym, card);
+        rightCol.appendChild(card);
       });
-    } else {
-      const empty = document.createElement('div');
-      empty.className = 'empty-state';
-      empty.textContent = 'No vocabulary suggestions yet.';
-      rightCol.appendChild(empty);
-    }
-
+    } else { rightCol.innerHTML += '<div class="empty-state">No synonyms.</div>'; }
     wrapper.appendChild(rightCol);
   }
 
-  function createSuggestionContainer() {
-    const container = document.createElement('div');
-    container.className = 'ai-writing-suggestions';
-    container.id = 'ai-writing-assistant-popup';
-    return container;
-  }
-
-  function createSection(title) {
-    const section = document.createElement('div');
-    section.className = 'suggestion-section';
-    const heading = document.createElement('div');
-    heading.className = 'section-title';
-    heading.textContent = title;
-    section.appendChild(heading);
-    return section;
-  }
-
-  function createCorrectionItem(correction, input) {
+  function createCorrectionItem(c, input) {
     const item = document.createElement('div');
-    item.className = 'suggestion-item correction-item';
-    
-    const header = document.createElement('div');
-    header.className = 'suggestion-header';
-    header.textContent = correction.original + ' → ' + correction.suggestion;
-    item.appendChild(header);
-    
-    if (correction.explanation) {
-      const explanation = document.createElement('div');
-      explanation.className = 'explanation';
-      explanation.textContent = correction.explanation;
-      item.appendChild(explanation);
-    }
+    item.className = 'suggestion-item';
+    item.innerHTML = `
+      <div class="suggestion-header-container">
+        <div class="suggestion-header"><span style="text-decoration:line-through;color:#94a3b8">${c.original}</span> <span style="color:#3b82f6">→</span> ${c.suggestion}</div>
+        <span class="type-badge grammar">Fix</span>
+      </div>
+      ${c.explanation ? `<div class="explanation">${c.explanation}</div>` : ''}`;
+    item.onclick = () => applyCorrection(input, c.original, c.suggestion, item);
+    return item;
+  }
 
-    const type = document.createElement('span');
-    type.className = 'type-badge ' + (correction.type || 'grammar');
-    type.textContent = correction.type || 'grammar';
-    item.appendChild(type);
-
-    item.addEventListener('click', (e) => {
-      e.stopPropagation();
-      applyCorrection(input, correction.original, correction.suggestion, item);
+  function createRephraseItem(r, input) {
+    const item = document.createElement('div');
+    item.className = 'suggestion-item rephrase-card';
+    const buttons = r.alternatives.map(alt => `<button class="rephrase-option-btn">${alt}</button>`).join('');
+    item.innerHTML = `
+      <div class="rephrase-original-label">Rewrite selection:</div>
+      <div class="rephrase-original-text">"${r.original}"</div>
+      <div class="rephrase-options-container">${buttons}</div>`;
+    item.querySelectorAll('.rephrase-option-btn').forEach((btn, i) => {
+      btn.onclick = (e) => { e.stopPropagation(); applyCorrection(input, r.original, r.alternatives[i], item); };
     });
-
     return item;
   }
 
-  function createRephraseItem(rephrase, input) {
-    const item = document.createElement('div');
-    item.className = 'suggestion-item rephrase-item';
-    
-    const original = document.createElement('div');
-    original.className = 'original-text';
-    original.textContent = 'Original: ' + rephrase.original;
-    item.appendChild(original);
-    
-    if (rephrase.alternatives?.length > 0) {
-      const alternativesList = document.createElement('ul');
-      alternativesList.className = 'alternatives-list';
-      rephrase.alternatives.forEach(alt => {
-        const li = document.createElement('li');
-        li.textContent = alt;
-        li.addEventListener('click', (e) => {
-          e.stopPropagation();
-          applyCorrection(input, rephrase.original, alt, li);
-        });
-        alternativesList.appendChild(li);
-      });
-      item.appendChild(alternativesList);
-    }
-
-    return item;
-  }
-
-  function applyCorrection(input, original, suggestion, itemElement) {
+  function applyCorrection(input, original, suggestion, el) {
     const text = getInputText(input);
-    const cleanSuggestion = stripEmojis(suggestion);
-    const newText = text.replace(original, cleanSuggestion);
-    
-    if (input.isContentEditable) {
-      input.textContent = newText;
-    } else {
-      input.value = newText;
-    }
-    
+    const clean = suggestion.replace(/([\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD00-\uDFFF])/g, '').trim();
+    const newText = text.replace(original, clean);
+    if (input.isContentEditable) input.textContent = newText; else input.value = newText;
     input.dispatchEvent(new Event('input', { bubbles: true }));
-
-    itemElement.classList.add('removing');
+    el.classList.add('removing');
     setTimeout(() => {
-      itemElement.remove();
-      
-      const remaining = document.querySelectorAll('.suggestion-item, .vocab-card');
-      
-      if (remaining.length === 0) {
-        const indicator = document.getElementById('ai-indicator');
-        if (indicator) indicator.remove();
-        renderDashboardContent({ corrections: [], vocabulary: [], rephrasing: [] }, input);
-      } else {
-        const indicator = document.getElementById('ai-indicator');
-        if (indicator) {
-          indicator.textContent = remaining.length > 99 ? '99+' : remaining.length;
-        }
-      }
+      el.remove();
+      if (document.querySelectorAll('.suggestion-item, .vocab-card').length === 0) renderDashboardContent({ corrections: [], rephrasing: [], vocabulary: [] }, input);
     }, 200);
   }
 
-  function hideSuggestions() {
-    const existing = document.getElementById('ai-writing-assistant-popup');
-    if (existing) {
-      existing.remove();
+  function positionDashboard(popup, input) {
+    const pw = 500, ph = 400;
+    if (savedDashboardPosition) {
+      const v = clampPosition(parseInt(savedDashboardPosition.top), parseInt(savedDashboardPosition.left), pw, ph);
+      popup.style.top = v.top;
+      popup.style.left = v.left;
+      popup.setAttribute('data-dragged', 'true');
+      return;
     }
-    isDashboardOpen = false;
-    hideIndicator();
+    const coords = getCursorCoords(input);
+    const sx = window.scrollX || document.documentElement.scrollLeft;
+    const sy = window.scrollY || document.documentElement.scrollTop;
+    let left = coords.x + sx - (pw / 2), top = coords.y + sy + coords.height + 15;
+    if (left < 10) left = 10;
+    if (left + pw > window.innerWidth - 10) left = window.innerWidth - pw - 10;
+    if (window.innerHeight - (coords.y - window.scrollY) < ph + 50) top = coords.y + sy - ph - 30;
+    popup.style.top = top + 'px';
+    popup.style.left = left + 'px';
   }
 
+  function getCursorCoords(input) {
+    if (input.isContentEditable) {
+      const sel = window.getSelection();
+      if (sel.rangeCount > 0) {
+        const range = sel.getRangeAt(0);
+        let rect = range.getBoundingClientRect();
+        if (rect.width === 0) { const t = document.createElement('span'); range.insertNode(t); rect = t.getBoundingClientRect(); t.remove(); }
+        return { x: rect.right, y: rect.top, height: rect.height || 20 };
+      }
+    } else {
+      const caret = getCaretCoordinates(input, input.selectionStart);
+      const rect = input.getBoundingClientRect();
+      return { x: rect.left + caret.left, y: rect.top + caret.top, height: caret.lineHeight || 20 };
+    }
+    const f = input.getBoundingClientRect(); return { x: f.right, y: f.top, height: 20 };
+  }
+
+  function getCaretCoordinates(element, position) {
+    const div = document.createElement('div');
+    const style = window.getComputedStyle(element);
+    div.style.position = 'absolute';
+    div.style.visibility = 'hidden';
+    div.style.whiteSpace = 'pre-wrap';
+    div.style.wordWrap = 'break-word';
+    const props = ['direction', 'boxSizing', 'width', 'height', 'overflowX', 'overflowY', 'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'fontStyle', 'fontVariant', 'fontWeight', 'fontStretch', 'fontSize', 'lineHeight', 'fontFamily', 'textAlign', 'textTransform', 'textIndent', 'letterSpacing', 'wordSpacing'];
+    props.forEach(p => { div.style[p] = style[p]; });
+    div.textContent = element.value.substring(0, position);
+    const span = document.createElement('span');
+    span.textContent = element.value.substring(position) || '.';
+    div.appendChild(span);
+    document.body.appendChild(div);
+    const res = { top: span.offsetTop + parseInt(style.borderTopWidth), left: span.offsetLeft + parseInt(style.borderLeftWidth), lineHeight: parseInt(style.lineHeight) };
+    document.body.removeChild(div);
+    return res;
+  }
+
+  function clampPosition(t, l, w, h) {
+    let sl = Math.max(10, Math.min(l, window.innerWidth - w - 10));
+    let st = Math.max(0, Math.min(t, window.innerHeight - 40));
+    return { top: st + 'px', left: sl + 'px' };
+  }
+
+  function showIndicator(input, result) {
+    hideIndicator();
+    const total = (result.corrections?.length || 0) + (result.rephrasing?.length || 0) + (result.vocabulary?.length || 0);
+    if (total === 0) return;
+    const ind = document.createElement('div');
+    ind.id = 'ai-indicator';
+    ind.className = 'ai-status-indicator';
+    ind.textContent = total;
+    const coords = getCursorCoords(input);
+    const sx = window.scrollX || document.documentElement.scrollLeft;
+    const sy = window.scrollY || document.documentElement.scrollTop;
+    ind.style.top = (coords.y + sy - 25) + 'px';
+    ind.style.left = (coords.x + sx + 10) + 'px';
+    ind.onclick = (e) => { e.stopPropagation(); displaySuggestions(currentResults, input); };
+    document.body.appendChild(ind);
+  }
+
+  function hideIndicator() { const el = document.getElementById('ai-indicator'); if (el) el.remove(); }
+  function hideSuggestions() { const el = document.getElementById('ai-writing-assistant-popup'); if (el) el.remove(); isDashboardOpen = false; hideIndicator(); }
+  function isTextInput(el) { if (!el || el.nodeType !== 1) return false; const tn = el.tagName?.toLowerCase(); return (tn === 'input' && ['text', 'search', 'email', 'url'].includes(el.type)) || tn === 'textarea' || el.isContentEditable; }
+  function processAllInputs() { document.querySelectorAll('input[type="text"], textarea, [contenteditable="true"]').forEach(attachInputListener); }
+  function getInputText(i) { return i.isContentEditable ? (i.innerText || i.textContent || '') : (i.value || ''); }
+  function createSection(t) { const s = document.createElement('div'); s.className = 'suggestion-section'; s.innerHTML = `<div class="section-title">${t}</div>`; return s; }
 })();
