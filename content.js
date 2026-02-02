@@ -24,8 +24,32 @@
 
   function init() {
     processAllInputs();
-    const observer = new MutationObserver(() => processAllInputs());
-    observer.observe(document.body, { childList: true, subtree: true });
+    const observer = new MutationObserver((mutations) => {
+      let shouldProcess = false;
+      for (const mutation of mutations) {
+        if (mutation.type === 'childList' && mutation.addedNodes.length > 0) {
+          for (const node of mutation.addedNodes) {
+            if (node.nodeType === Node.ELEMENT_NODE) {
+              if (node.matches && (node.matches('input[type="text"], textarea, [contenteditable="true"]') ||
+                  node.querySelector && node.querySelector('input[type="text"], textarea, [contenteditable="true"]'))) {
+                shouldProcess = true;
+                break;
+              }
+            }
+          }
+        }
+        if (mutation.type === 'attributes' && mutation.attributeName === 'contenteditable') {
+          shouldProcess = true;
+        }
+        if (shouldProcess) break;
+      }
+      if (shouldProcess) processAllInputs();
+    });
+    observer.observe(document.body, { 
+      childList: true, 
+      subtree: true,
+      attributeFilter: ['contenteditable']
+    });
 
     document.addEventListener('mouseup', (e) => {
       if (e.target.closest('#ai-writing-assistant-popup')) return;
@@ -114,7 +138,11 @@
         lastCheckedTextLength = text.length;
         if (isDashboardOpen) renderDashboardContent(response.result, input);
         else showIndicator(input, response.result);
+      } else if (response.error) {
+        showError(response.error, input);
       }
+    } catch (error) {
+      showError(error.message || 'Connection error', input);
     } finally {
       isChecking = false;
       if (container) {
@@ -122,6 +150,28 @@
         const rb = container.querySelector('.ai-refresh-btn');
         if (rb) rb.innerHTML = '🔄';
       }
+    }
+  }
+
+  function showError(message, input) {
+    const container = document.getElementById('ai-writing-assistant-popup');
+    if (!container) {
+      displaySuggestions({ corrections: [], rephrasing: [], vocabulary: [] }, input);
+      return;
+    }
+    const wrapper = container.querySelector('.ai-main-wrapper');
+    if (wrapper) {
+      wrapper.innerHTML = `
+        <div class="ai-col-left">
+          <div class="suggestion-section">
+            <div class="section-title">Error</div>
+            <div class="suggestion-item" style="background: #fef2f2; border-color: #fecaca;">
+              <div style="color: #dc2626; font-size: 12px;">${message}</div>
+              <button class="all-clear-refresh" onclick="location.reload()" style="margin-top: 8px;">Retry</button>
+            </div>
+          </div>
+        </div>
+        <div class="ai-col-right"></div>`;
     }
   }
 

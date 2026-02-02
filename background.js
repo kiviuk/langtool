@@ -3,6 +3,8 @@ const OPENROUTER_API_URL = 'https://openrouter.ai/api/v1/chat/completions';
 
 const recentChecks = new Map();
 const CACHE_DURATION = 60000;
+const MAX_RETRIES = 2;
+const RETRY_DELAY = 1000;
 
 browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === 'CHECK_TEXT') {
@@ -35,6 +37,34 @@ async function checkTextWithAI(text, context = {}) {
     await browser.storage.local.get(['apiKey', 'model', 'temperature']);
   
   if (!apiKey) throw new Error('API key missing in settings.');
+
+  let lastError;
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    try {
+      const result = await performAPIRequest(text, model, temperature, apiKey);
+      recentChecks.set(cacheKey, { result, timestamp: Date.now() });
+      return result;
+    } catch (error) {
+      lastError = error;
+      if (attempt < MAX_RETRIES && isRetryableError(error)) {
+        await new Promise(resolve => setTimeout(resolve, RETRY_DELAY * (attempt + 1)));
+      }
+    }
+  }
+  throw lastError;
+}
+
+function isRetryableError(error) {
+  const message = error.message.toLowerCase();
+  return message.includes('network') || 
+         message.includes('timeout') || 
+         message.includes('503') ||
+         message.includes('502') ||
+         message.includes('429') ||
+         message.includes('rate');
+}
+
+async function performAPIRequest(text, model, temperature, apiKey) {
 
   const systemPrompt = `You are a professional writing coach. Analyze text and return ONLY valid JSON.
 
@@ -73,10 +103,18 @@ async function checkTextWithAI(text, context = {}) {
       })
     });
 
+    if (!response.ok) {
+      if (response.status === 401) throw new Error('Invalid API key');
+      if (response.status === 429) throw new Error('Rate limit exceeded. Please try again.');
+      if (response.status >= 500) throw new Error('Server error. Retrying...');
+      throw new Error(`API error: ${response.status}`);
+    }
+
     const data = await response.json();
-    const result = parseAIResponse(data.choices?.[0]?.message?.content || '{}');
-    recentChecks.set(cacheKey, { result, timestamp: Date.now() });
-    return result;
+    const content = data.choices?.[0]?.message?.content;
+    if (!content) throw new Error('Empty response from API');
+    
+    return parseAIResponse(content);
   } catch (error) {
     throw error;
   }

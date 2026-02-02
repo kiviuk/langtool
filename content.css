@@ -307,6 +307,15 @@
   filter: grayscale(1);
 }
 
+.suggestion-item.error-item {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+.suggestion-item.error-item:hover {
+  background: #fee2e2;
+}
+
 .all-clear-refresh {
   background: #2563eb;
   color: white;
@@ -444,5 +453,14 @@
 
   .ai-writing-suggestions::-webkit-scrollbar-thumb {
     background: #666;
+  }
+
+  .suggestion-item.error-item {
+    background: #2d1f1f !important;
+    border-color: #7f1d1d !important;
+  }
+
+  .suggestion-item.error-item:hover {
+    background: #3d2f2f !important;
   }
 }
