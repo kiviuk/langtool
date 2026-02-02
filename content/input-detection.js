@@ -8,6 +8,7 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
   // Access state and utils directly (they're loaded before this module)
   const getState = () => window.AI_WRITING_ASSISTANT.state;
   const getUtils = () => window.AI_WRITING_ASSISTANT.utils;
+  const getErrorHandler = () => window.AI_WRITING_ASSISTANT.errorHandler;
 
   // ───────────────────────────────────────────────────────────────
   // YOUTUBE-SPECIFIC SELECTORS
@@ -26,7 +27,14 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
 
   function findAllTextInputs(root = document) {
     const state = getState();
+    const errorHandler = getErrorHandler();
     const inputs = [];
+    
+    errorHandler?.debugLog('findAllTextInputs scanning root', { 
+      root: root === document ? 'document' : 'shadowRoot',
+      nodeCount: root.querySelectorAll('*').length 
+    });
+    
     root.querySelectorAll('input[type="text"], input[type="search"], textarea, [contenteditable="true"]').forEach(el => {
       if (!state.processedInputs.has(el)) inputs.push(el);
     });
@@ -35,16 +43,23 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
     while (walker.nextNode()) {
       const node = walker.currentNode;
       if (node.shadowRoot) {
+        errorHandler?.debugLog('Found shadow root', { tagName: node.tagName });
         inputs.push(...findAllTextInputs(node.shadowRoot));
       }
     }
+    
+    errorHandler?.debugLog('findAllTextInputs found', { count: inputs.length });
     return inputs;
   }
 
   function pollForYouTubeInputs() {
+    const errorHandler = getErrorHandler();
+    errorHandler?.debugLog('pollForYouTubeInputs checking hostname', { hostname: location.hostname });
+    
     if (!location.hostname.includes('youtube.com') && !location.hostname.includes('youtubekids.com')) return;
     
     const state = getState();
+    let foundCount = 0;
     YT_COMMENT_SELECTORS.forEach(sel => {
       document.querySelectorAll(sel).forEach(container => {
         let editable = container.querySelector('[contenteditable="true"]');
@@ -53,18 +68,32 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
         }
         if (editable && !state.processedInputs.has(editable)) {
           attachInputListener(editable);
+          foundCount++;
         }
       });
     });
+    
+    errorHandler?.debugLog('pollForYouTubeInputs found', { count: foundCount });
   }
 
   function processAllInputs() {
+    const errorHandler = getErrorHandler();
+    
     if (!window.AI_WRITING_ASSISTANT.notifications || !window.AI_WRITING_ASSISTANT.requestQueue) {
-      console.warn('[Input Detection] Modules not ready, deferring processAllInputs');
+      errorHandler?.logAndNotify('Modules not ready, deferring processAllInputs', {
+        module: 'input-detection',
+        function: 'processAllInputs',
+        notifications: !!window.AI_WRITING_ASSISTANT.notifications,
+        requestQueue: !!window.AI_WRITING_ASSISTANT.requestQueue
+      }, false);
       setTimeout(processAllInputs, 100);
       return;
     }
-    findAllTextInputs().forEach(attachInputListener);
+    
+    errorHandler?.debugLog('processAllInputs starting');
+    const inputs = findAllTextInputs();
+    errorHandler?.debugLog('Attaching listeners to inputs', { count: inputs.length });
+    inputs.forEach(attachInputListener);
     pollForYouTubeInputs();
   }
 

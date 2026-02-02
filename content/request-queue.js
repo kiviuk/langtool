@@ -7,6 +7,7 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
 
   const getState = () => window.AI_WRITING_ASSISTANT.state;
   const getUtils = () => window.AI_WRITING_ASSISTANT.utils;
+  const getErrorHandler = () => window.AI_WRITING_ASSISTANT.errorHandler;
 
   // ───────────────────────────────────────────────────────────────
   // REQUEST QUEUE MANAGEMENT
@@ -39,20 +40,38 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
 
   async function performRequest(text, input, isForced = false) {
     const state = getState();
+    const errorHandler = getErrorHandler();
+    
     if (state.isChecking && !isForced) return;
     
     if (isForced && !state.isDashboardOpen) {
-      window.AI_WRITING_ASSISTANT.dashboard.displaySuggestions(
-        { corrections: [], rephrasing: [], vocabulary: [] }, 
-        input
-      );
+      // Use error handler wrapper for dashboard display
+      const safeDisplay = errorHandler?.wrapSync(() => {
+        window.AI_WRITING_ASSISTANT.dashboard.displaySuggestions(
+          { corrections: [], rephrasing: [], vocabulary: [] }, 
+          input
+        );
+      }, { module: 'request-queue', function: 'performRequest.dashboardDisplay', showToast: false }) || 
+      (() => {
+        try {
+          window.AI_WRITING_ASSISTANT.dashboard.displaySuggestions(
+            { corrections: [], rephrasing: [], vocabulary: [] }, 
+            input
+          );
+        } catch (e) {
+          console.error('[Request Queue] Error displaying dashboard:', e);
+        }
+      });
+      
+      safeDisplay();
     }
     
     state.isChecking = true;
     const container = document.getElementById('ai-writing-assistant-popup');
     if (container) {
-      container.querySelector('.ai-main-wrapper').classList.add('ai-loading-state');
+      const wrapper = container.querySelector('.ai-main-wrapper');
       const rb = container.querySelector('.ai-refresh-btn');
+      if (wrapper) wrapper.classList.add('ai-loading-state');
       if (rb) rb.innerHTML = '<div class="ai-loading-spinner"></div>';
     }
 
@@ -68,20 +87,32 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
         state.lastCheckedTextLength = text.length;
         
         if (state.isDashboardOpen) {
-          window.AI_WRITING_ASSISTANT.dashboard.renderDashboardContent(response.result, input);
+          errorHandler?.wrapSync(() => {
+            window.AI_WRITING_ASSISTANT.dashboard.renderDashboardContent(response.result, input);
+          }, { module: 'request-queue', function: 'performRequest.renderDashboard', showToast: false })();
         } else {
-          window.AI_WRITING_ASSISTANT.notifications.showIndicator(input, response.result);
+          errorHandler?.wrapSync(() => {
+            window.AI_WRITING_ASSISTANT.notifications.showIndicator(input, response.result);
+          }, { module: 'request-queue', function: 'performRequest.showIndicator', showToast: false })();
         }
       } else if (response.error) {
         showError(response.error, input);
       }
     } catch (error) {
+      errorHandler?.logAndNotify(error, {
+        module: 'request-queue',
+        function: 'performRequest',
+        inputType: input?.tagName,
+        textLength: text?.length,
+        isForced
+      }, true);
       showError(error.message || 'Connection error', input);
     } finally {
       state.isChecking = false;
       if (container) {
-        container.querySelector('.ai-main-wrapper').classList.remove('ai-loading-state');
+        const wrapper = container.querySelector('.ai-main-wrapper');
         const rb = container.querySelector('.ai-refresh-btn');
+        if (wrapper) wrapper.classList.remove('ai-loading-state');
         if (rb) rb.innerHTML = '🔄';
       }
     }

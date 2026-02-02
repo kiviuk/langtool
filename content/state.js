@@ -28,6 +28,7 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
   let currentFlash = null;
   let flashAutoRemoveTimer = null;
   let isProcessingQueue = false;
+  let debug = false;
 
   // Export to global namespace
   window.AI_WRITING_ASSISTANT.state = {
@@ -76,7 +77,13 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
     set flashAutoRemoveTimer(val) { flashAutoRemoveTimer = val; },
     
     get isProcessingQueue() { return isProcessingQueue; },
-    set isProcessingQueue(val) { isProcessingQueue = val; }
+    set isProcessingQueue(val) { isProcessingQueue = val; },
+    
+    get debug() { return debug; },
+    set debug(val) { 
+      debug = val;
+      console.log(`[AI Writing Assistant] Debug mode ${val ? 'enabled' : 'disabled'}`);
+    }
   };
 
 })();

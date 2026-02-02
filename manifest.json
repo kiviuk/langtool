@@ -21,6 +21,7 @@
       "js": [
         "content/state.js",
         "content/utils.js",
+        "content/error-handler.js",
         "content/ui-notifications.js",
         "content/replacement.js",
         "content/ui-dashboard.js",
