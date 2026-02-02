@@ -16,6 +16,10 @@
   let savedDashboardPosition = null;
   let lastCheckedTextLength = 0;
 
+  // Rate-limit queue
+  const requestQueue = [];
+  let isProcessingQueue = false;
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
   } else {
@@ -118,6 +122,30 @@
   }
 
   async function requestCheck(text, input, isForced = false) {
+    // Add to queue
+    requestQueue.push({ text, input, isForced });
+    
+    // Cancel outdated requests - keep only latest
+    while (requestQueue.length > 1) {
+      requestQueue.shift();
+    }
+    
+    processQueue();
+  }
+
+  async function processQueue() {
+    if (isProcessingQueue) return;
+    isProcessingQueue = true;
+    
+    while (requestQueue.length > 0) {
+      const { text, input, isForced } = requestQueue.shift();
+      await performRequest(text, input, isForced);
+    }
+    
+    isProcessingQueue = false;
+  }
+
+  async function performRequest(text, input, isForced = false) {
     if (isChecking && !isForced) return;
     if (isForced && !isDashboardOpen) displaySuggestions({ corrections: [], rephrasing: [], vocabulary: [] }, input);
     
@@ -305,14 +333,139 @@
   function applyCorrection(input, original, suggestion, el) {
     const text = getInputText(input);
     const clean = suggestion.replace(/([\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD00-\uDFFF])/g, '').trim();
-    const newText = text.replace(original, clean);
-    if (input.isContentEditable) input.textContent = newText; else input.value = newText;
-    input.dispatchEvent(new Event('input', { bubbles: true }));
+    const cleanOriginal = original.trim();
+
+    // Check if original text still exists
+    if (!text.includes(cleanOriginal)) {
+      el.classList.add('removing');
+      setTimeout(() => el.remove(), 200);
+      return;
+    }
+
+    let replaced = false;
+
+    // Priority 1: Check if selection contains the original text
+    const selection = window.getSelection();
+    if (selection.rangeCount > 0 && selection.toString().includes(cleanOriginal)) {
+      // Replace only the selected portion
+      const range = selection.getRangeAt(0);
+      range.deleteContents();
+      range.insertNode(document.createTextNode(clean));
+      replaced = true;
+    }
+    // Priority 2: For input fields, replace at cursor position
+    else if (input.selectionStart !== undefined) {
+      const start = input.selectionStart;
+      const end = input.selectionEnd;
+      const textBefore = text.substring(0, start);
+      const textAfter = text.substring(end);
+      const selectedText = text.substring(start, end);
+
+      if (selectedText === cleanOriginal || selectedText.includes(cleanOriginal)) {
+        const newText = text.substring(0, start) + clean + text.substring(end);
+        input.value = newText;
+        input.setSelectionRange(start, start + clean.length);
+        replaced = true;
+      } else {
+        // Find nearest occurrence to cursor
+        const idx = text.indexOf(cleanOriginal, start);
+        if (idx !== -1) {
+          const newText = text.substring(0, idx) + clean + text.substring(idx + cleanOriginal.length);
+          input.value = newText;
+          input.setSelectionRange(idx, idx + clean.length);
+          replaced = true;
+        }
+      }
+    }
+    // Priority 3: For contenteditable, replace at cursor
+    else if (input.isContentEditable) {
+      const sel = window.getSelection();
+      if (sel.rangeCount > 0) {
+        const range = sel.getRangeAt(0);
+        const container = range.startContainer;
+        const offset = range.startOffset;
+
+        if (container.nodeType === Node.TEXT_NODE) {
+          const before = container.textContent.substring(0, offset);
+          const after = container.textContent.substring(offset);
+          if (before.endsWith(cleanOriginal) || after.startsWith(cleanOriginal)) {
+            const beforeIdx = before.lastIndexOf(cleanOriginal);
+            if (beforeIdx !== -1) {
+              container.textContent = before.substring(0, beforeIdx) + clean + after;
+              const newRange = document.createRange();
+              newRange.setStart(container, beforeIdx);
+              newRange.setEnd(container, beforeIdx + clean.length);
+              sel.removeAllRanges();
+              sel.addRange(newRange);
+              replaced = true;
+            }
+          }
+        }
+      }
+    }
+
+    // Fallback: Replace first occurrence if nothing else worked
+    if (!replaced) {
+      const idx = text.indexOf(cleanOriginal);
+      if (idx !== -1) {
+        const newText = text.substring(0, idx) + clean + text.substring(idx + cleanOriginal.length);
+        if (input.isContentEditable) {
+          input.textContent = newText;
+        } else {
+          input.value = newText;
+        }
+        replaced = true;
+      }
+    }
+
+    if (replaced) {
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      showReplacementFlash(input, clean);
+    }
+
     el.classList.add('removing');
     setTimeout(() => {
       el.remove();
       if (document.querySelectorAll('.suggestion-item, .vocab-card').length === 0) renderDashboardContent({ corrections: [], rephrasing: [], vocabulary: [] }, input);
     }, 200);
+  }
+
+  function showReplacementFlash(input, replacementText) {
+    const flash = document.createElement('div');
+    flash.className = 'ai-replacement-flash';
+    flash.textContent = '✓ ' + replacementText;
+    flash.style.cssText = `
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(34, 197, 94, 0.95);
+      color: white;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      z-index: 2147483648;
+      pointer-events: none;
+      animation: flashPopIn 0.3s ease-out forwards;
+    `;
+    document.body.appendChild(flash);
+
+    // Add animation keyframes
+    if (!document.getElementById('flash-styles')) {
+      const style = document.createElement('style');
+      style.id = 'flash-styles';
+      style.textContent = `
+        @keyframes flashPopIn {
+          0% { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+          50% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+          100% { opacity: 0; transform: translate(-50%, -50%) scale(1); }
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    setTimeout(() => flash.remove(), 800);
   }
 
   function positionDashboard(popup, input) {
