@@ -40,17 +40,21 @@ async function checkTextWithAI(text, context = {}) {
 
   CRITICAL RULES:
   1. If the text is in a foreign language (not English), automatically translate it to English.
-  2. The "original" field should contain the original foreign text, and "suggestion" should contain the English translation.
-  3. "suggestion" and "synonym" fields MUST NOT contain emojis, icons, or symbols. They must be plain text only.
-  4. Put emojis ONLY in the "symbol" field for visual display in the dashboard.
-  5. Format:
+  2. The "corrections" array should contain grammar/spelling fixes.
+  3. The "rephrasing" array should ONLY suggest alternatives for text that is genuinely awkward, unclear, or unnatural.
+  4. DO NOT suggest rephrasing for text that is already clear and natural, even if alternatives exist.
+  5. "helps to engage", "it is also", "in order to" etc. are perfectly fine - do NOT flag these.
+  6. Only flag truly awkward phrasing like: "the reason why is because", "due to the fact that", or sentences that don't flow.
+  7. "suggestion" and "synonym" fields: plain text only, no emojis.
+  8. Put emojis ONLY in the "symbol" field for vocabulary items.
+  9. Format:
   {
     "corrections": [{"original": "...", "suggestion": "plain text only", "explanation": "...", "type": "..."}],
-    "rephrasing": [{"original": "...", "alternatives": ["..."]}],
+    "rephrasing": [{"original": "...", "alternatives": ["...", "..."]}],
     "vocabulary": [{"word": "...", "synonym": "plain text only", "symbol": "Emoji Here", "context": "..."}]
   }
-  Vocabulary Rules: Find weak/boring words and suggest vibrant synonyms with emojis.
-  If the text is perfect, return empty arrays.`;
+  10. If text is perfect and has no issues, return: { "rephrasing": [{"original": "perfect", "alternatives": ["This sentence is already clear and well-written!"]}] }
+  11. Only return the "perfect" message when truly nothing can be improved.`;
 
   const userPrompt = `Review this text: """${text}"""\nRespond with JSON only.`;
 

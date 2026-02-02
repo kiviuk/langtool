@@ -183,11 +183,27 @@
       result.corrections.forEach(c => sec.appendChild(createCorrectionItem(c, input)));
       leftCol.appendChild(sec);
     }
-    if (result.rephrasing?.length > 0) {
+
+    const isPerfectMessage = result.rephrasing?.length === 1 && result.rephrasing[0].original === 'perfect';
+
+    if (result.rephrasing?.length > 0 && !isPerfectMessage) {
       const sec = createSection('Rephrase');
       result.rephrasing.forEach(r => sec.appendChild(createRephraseItem(r, input)));
       leftCol.appendChild(sec);
     }
+
+    if (isPerfectMessage) {
+      const sec = createSection('Rephrase');
+      const item = document.createElement('div');
+      item.className = 'suggestion-item rephrase-card';
+      item.style.cursor = 'default';
+      item.innerHTML = `
+        <div class="rephrase-original-label">Assessment</div>
+        <div class="rephrase-original-text">"${result.rephrasing[0].alternatives[0]}"</div>`;
+      sec.appendChild(item);
+      leftCol.appendChild(sec);
+    }
+
     if (!result.corrections?.length && !result.rephrasing?.length) {
       leftCol.innerHTML = `<div class="empty-state"><p>All clear! ✨</p><button class="all-clear-refresh" id="force-check">Manual Refresh</button></div>`;
       leftCol.querySelector('#force-check').onclick = () => requestCheck(getInputText(input), input, true);
