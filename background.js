@@ -89,10 +89,14 @@ async function performAPIRequest(text, model, temperature, apiKey) {
     "rephrasing": [{"original": "...", "alternatives": ["...", "..."]}],
     "vocabulary": [{"word": "...", "synonym": "plain text only", "symbol": "Emoji Here", "context": "..."}]
   }
-  10. If text is perfect and has no issues, return: { "rephrasing": [{"original": "perfect", "alternatives": ["This sentence is already clear and well-written!"]}] }
-  11. Only return the "perfect" message when truly nothing can be improved.`;
+  10. If text is a SINGLE WORD, focus on the "vocabulary" array with 3-5 synonyms as separate items.
+  11. If text is perfect and has no issues, return: { "rephrasing": [{"original": "perfect", "alternatives": ["This sentence is already clear and well-written!"]}] }
+  12. Only return the "perfect" message when truly nothing can be improved.`;
 
-  const userPrompt = `Review this text: """${text}"""\nRespond with JSON only.`;
+  const isSingleWord = text.trim().split(/\s+/).length === 1;
+  const userPrompt = isSingleWord 
+    ? `Provide 3-5 synonyms for this word: """${text}"""\nReturn JSON with vocabulary array only.`
+    : `Review this text: """${text}"""\nRespond with JSON only.`;
 
   try {
     const response = await fetch(OPENROUTER_API_URL, {

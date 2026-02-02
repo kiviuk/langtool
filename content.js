@@ -379,8 +379,8 @@
       result.vocabulary.forEach(item => {
         const card = document.createElement('div');
         card.className = 'vocab-card';
-        card.innerHTML = `<div class="vocab-symbol">${item.symbol || '📖'}</div><div class="vocab-info"><div class="vocab-original">${item.word}</div><div class="vocab-synonym">Try: <strong>${item.synonym}</strong></div></div>`;
-        card.onclick = () => applyCorrection(input, item.word, item.synonym, card);
+        card.innerHTML = `<div class="vocab-symbol">${item.symbol || '📖'}</div><div class="vocab-info"><div class="vocab-original">${item.word}</div><div class="vocab-synonym"><strong>${item.synonym}</strong></div>${item.context ? `<div class="vocab-context">${item.context}</div>` : ''}</div>`;
+        card.onclick = () => applyCorrection(input, item.word, item.synonym, card, 'vocabulary');
         rightCol.appendChild(card);
       });
     } else { rightCol.innerHTML += '<div class="empty-state">No synonyms.</div>'; }
