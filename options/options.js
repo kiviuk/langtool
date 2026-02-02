@@ -15,13 +15,66 @@ document.addEventListener('DOMContentLoaded', () => {
   const MAX_FAVORITES = 5;
   let favorites = [];
 
+  // Get model data from shared file or fallback
+  const MODEL_DATA = window.AI_WRITING_ASSISTANT_MODELS?.MODEL_DATA || {};
+  const MODEL_CATEGORIES = window.AI_WRITING_ASSISTANT_MODELS?.MODEL_CATEGORIES || [];
+  const getModelDisplayName = window.AI_WRITING_ASSISTANT_MODELS?.getModelDisplayName || 
+    (modelId => MODEL_DATA[modelId] || modelId);
+
+  // Populate model dropdown dynamically
+  function populateModelDropdown() {
+    modelSelect.innerHTML = '';
+    
+    if (!MODEL_CATEGORIES.length) {
+      // Fallback if shared data not available
+      modelSelect.innerHTML = `
+        <optgroup label="🆓 Free Models">
+          <option value="meta-llama/llama-3.3-70b-instruct:free">Llama 3.3 70B (FREE) - Strong open model</option>
+          <option value="deepseek/deepseek-v3:free">DeepSeek V3 (FREE) - Very capable, cheap</option>
+          <option value="tngtech/deepseek-r1t2-chimera:free">DeepSeek R1T2 (FREE) - Creative/story focused</option>
+          <option value="qwen/qwen3-coder:free">Qwen3 Coder (FREE) - Coding specialist</option>
+          <option value="nvidia/nemotron-3-nano-30b-a3b:free">Nemotron 3 Nano 30B (FREE) - NVIDIA's new small model</option>
+          <option value="google/gemini-2.0-flash-lite-001">Gemini 2.0 Flash Lite - Fast & lightweight</option>
+        </optgroup>
+        <optgroup label="⚖️ Balanced (Quality + Speed)">
+          <option value="google/gemini-2.0-flash-001">Gemini 2.0 Flash - Fast, 1M context, multimodal</option>
+          <option value="deepseek/deepseek-v3">DeepSeek V3 - Very cheap & capable</option>
+          <option value="meta-llama/llama-3.3-70b-instruct">Llama 3.3 70B - Strong open model, good price</option>
+          <option value="qwen/qwen3-235b-a22b-2507">Qwen3 235B - Top open model, frequent updates</option>
+          <option value="openai/gpt-4o-mini">GPT-4o Mini - Reliable, affordable</option>
+        </optgroup>
+        <optgroup label="🏆 Premium Quality">
+          <option value="anthropic/claude-sonnet-4">Claude 4 Sonnet - Best overall quality</option>
+          <option value="anthropic/claude-opus-4">Claude 4 Opus - Maximum quality (expensive)</option>
+          <option value="google/gemini-2.5-pro">Gemini 2.5 Pro - Premium, large context</option>
+        </optgroup>`;
+      return;
+    }
+
+    // Populate from shared categories
+    MODEL_CATEGORIES.forEach(category => {
+      const optgroup = document.createElement('optgroup');
+      optgroup.label = category.label;
+      
+      category.models.forEach(modelId => {
+        const displayName = getModelDisplayName(modelId);
+        const description = category.descriptions?.[modelId] || '';
+        const optionText = description ? `${displayName} - ${description}` : displayName;
+        
+        const option = document.createElement('option');
+        option.value = modelId;
+        option.textContent = optionText;
+        optgroup.appendChild(option);
+      });
+      
+      modelSelect.appendChild(optgroup);
+    });
+  }
+
   function loadSettings() {
     browser.storage.local.get(['apiKey', 'model', 'temperature', 'debounceDelay', 'minLength', 'modelFavorites'], (result) => {
       if (result.apiKey) {
         apiKeyInput.value = result.apiKey;
-      }
-      if (result.model) {
-        modelSelect.value = result.model;
       }
       if (result.temperature !== undefined) {
         temperatureInput.value = result.temperature;
@@ -36,17 +89,28 @@ document.addEventListener('DOMContentLoaded', () => {
         lengthValue.textContent = result.minLength;
       }
       favorites = result.modelFavorites || [];
+      
+      // Populate dropdown before setting selected value
+      populateModelDropdown();
+      
+      if (result.model) {
+        modelSelect.value = result.model;
+      }
+      
       renderFavoritesList();
       renderModelStars();
     });
   }
 
   function getModelName(modelId) {
+    // First try to get from dropdown option
     const option = modelSelect.querySelector(`option[value="${modelId}"]`);
     if (option) {
       return option.textContent.trim();
     }
-    return modelId;
+    
+    // Fallback to shared display name
+    return getModelDisplayName(modelId);
   }
 
   function renderModelStars() {
@@ -55,54 +119,81 @@ document.addEventListener('DOMContentLoaded', () => {
 
     starsContainer.innerHTML = '';
 
-    const modelOptions = Array.from(modelSelect.querySelectorAll('option[value]'));
-    const groupedModels = {};
+    if (!MODEL_CATEGORIES.length) {
+      // Fallback: use dropdown options
+      const modelOptions = Array.from(modelSelect.querySelectorAll('option[value]'));
+      const groupedModels = {};
 
-    modelOptions.forEach(option => {
-      const group = option.parentElement.label || 'Other';
-      if (!groupedModels[group]) {
-        groupedModels[group] = [];
-      }
-      groupedModels[group].push({
-        value: option.value,
-        name: option.textContent.trim()
-      });
-    });
-
-    Object.keys(groupedModels).forEach(groupName => {
-      const groupDiv = document.createElement('div');
-      groupDiv.className = 'model-group';
-
-      const groupLabel = document.createElement('div');
-      groupLabel.className = 'model-group-label';
-      groupLabel.textContent = groupName;
-      groupDiv.appendChild(groupLabel);
-
-      groupedModels[groupName].forEach(model => {
-        const isFavorited = favorites.includes(model.value);
-        const isFull = favorites.length >= MAX_FAVORITES;
-
-        const modelItem = document.createElement('div');
-        modelItem.className = 'model-star-item';
-
-        const star = document.createElement('button');
-        star.className = 'model-star-btn' + (isFavorited ? ' active' : '');
-        star.textContent = '★';
-        star.title = isFavorited ? 'Remove from favorites' : 'Add to favorites';
-        star.disabled = !isFavorited && isFull;
-        star.onclick = () => toggleFavorite(model.value);
-
-        const nameSpan = document.createElement('span');
-        nameSpan.className = 'model-star-name';
-        nameSpan.textContent = model.name;
-
-        modelItem.appendChild(star);
-        modelItem.appendChild(nameSpan);
-        groupDiv.appendChild(modelItem);
+      modelOptions.forEach(option => {
+        const group = option.parentElement.label || 'Other';
+        if (!groupedModels[group]) {
+          groupedModels[group] = [];
+        }
+        groupedModels[group].push({
+          value: option.value,
+          name: option.textContent.trim()
+        });
       });
 
-      starsContainer.appendChild(groupDiv);
-    });
+      Object.keys(groupedModels).forEach(groupName => {
+        const groupDiv = document.createElement('div');
+        groupDiv.className = 'model-group';
+
+        const groupLabel = document.createElement('div');
+        groupLabel.className = 'model-group-label';
+        groupLabel.textContent = groupName;
+        groupDiv.appendChild(groupLabel);
+
+        groupedModels[groupName].forEach(model => {
+          renderModelStar(model.value, model.name, groupDiv);
+        });
+
+        starsContainer.appendChild(groupDiv);
+      });
+    } else {
+      // Use shared categories
+      MODEL_CATEGORIES.forEach(category => {
+        const groupDiv = document.createElement('div');
+        groupDiv.className = 'model-group';
+
+        const groupLabel = document.createElement('div');
+        groupLabel.className = 'model-group-label';
+        groupLabel.textContent = category.label;
+        groupDiv.appendChild(groupLabel);
+
+        category.models.forEach(modelId => {
+          const displayName = getModelDisplayName(modelId);
+          const description = category.descriptions?.[modelId] || '';
+          const fullName = description ? `${displayName} - ${description}` : displayName;
+          renderModelStar(modelId, fullName, groupDiv);
+        });
+
+        starsContainer.appendChild(groupDiv);
+      });
+    }
+  }
+
+  function renderModelStar(modelId, modelName, container) {
+    const isFavorited = favorites.includes(modelId);
+    const isFull = favorites.length >= MAX_FAVORITES;
+
+    const modelItem = document.createElement('div');
+    modelItem.className = 'model-star-item';
+
+    const star = document.createElement('button');
+    star.className = 'model-star-btn' + (isFavorited ? ' active' : '');
+    star.textContent = '★';
+    star.title = isFavorited ? 'Remove from favorites' : 'Add to favorites';
+    star.disabled = !isFavorited && isFull;
+    star.onclick = () => toggleFavorite(modelId);
+
+    const nameSpan = document.createElement('span');
+    nameSpan.className = 'model-star-name';
+    nameSpan.textContent = modelName;
+
+    modelItem.appendChild(star);
+    modelItem.appendChild(nameSpan);
+    container.appendChild(modelItem);
   }
 
   function renderFavoritesList() {

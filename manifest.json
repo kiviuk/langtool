@@ -11,6 +11,12 @@
   "host_permissions": [
     "<all_urls>"
   ],
+  "web_accessible_resources": [
+    {
+      "resources": ["shared/models-data.js"],
+      "matches": ["<all_urls>"]
+    }
+  ],
   "background": {
     "scripts": ["background.js"],
     "type": "module"

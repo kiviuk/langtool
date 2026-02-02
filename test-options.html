@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Test Options Page</title>
+  <script src="/shared/models-data.js"></script>
+</head>
+<body>
+  <h1>Test Models Data Loading</h1>
+  <div id="status">Loading...</div>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const status = document.getElementById('status');
+      
+      if (window.AI_WRITING_ASSISTANT_MODELS && window.AI_WRITING_ASSISTANT_MODELS.MODEL_DATA) {
+        const count = Object.keys(window.AI_WRITING_ASSISTANT_MODELS.MODEL_DATA).length;
+        const categories = window.AI_WRITING_ASSISTANT_MODELS.MODEL_CATEGORIES?.length || 0;
+        
+        status.innerHTML = `
+          <p>✅ Models data loaded successfully!</p>
+          <p>Models: ${count} items</p>
+          <p>Categories: ${categories} groups</p>
+          <p>NVIDIA model present: ${'nvidia/nemotron-3-nano-30b-a3b:free' in window.AI_WRITING_ASSISTANT_MODELS.MODEL_DATA ? '✅ Yes' : '❌ No'}</p>
+          <pre>${JSON.stringify(window.AI_WRITING_ASSISTANT_MODELS.MODEL_CATEGORIES, null, 2)}</pre>
+        `;
+      } else {
+        status.innerHTML = `
+          <p style="color: red;">❌ Failed to load models data!</p>
+          <p>Available global objects:</p>
+          <pre>${JSON.stringify(Object.keys(window), null, 2)}</pre>
+        `;
+      }
+    });
+  </script>
+</body>
+</html>

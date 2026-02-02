@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AI Writing Assistant - Settings</title>
   <link rel="stylesheet" href="options.css">
+  <script src="/shared/models-data.js"></script>
 </head>
 <body>
   <div class="container">
@@ -30,54 +31,8 @@
         <label>AI Model</label>
         <div id="model-selector-container">
           <select id="model">
-            <optgroup label="🆓 Free Models">
-              <option value="meta-llama/llama-3.3-70b-instruct:free">
-                Llama 3.3 70B (FREE) - Strong open model
-              </option>
-              <option value="deepseek/deepseek-v3:free">
-                DeepSeek V3 (FREE) - Very capable, cheap
-              </option>
-              <option value="tngtech/deepseek-r1t2-chimera:free">
-                DeepSeek R1T2 (FREE) - Creative/story focused
-              </option>
-              <option value="qwen/qwen3-coder:free">
-                Qwen3 Coder (FREE) - Coding specialist
-              </option>
-              <option value="google/gemini-2.0-flash-lite-001">
-                Gemini 2.0 Flash Lite - Fast & lightweight
-              </option>
-            </optgroup>
-
-            <optgroup label="⚖️ Balanced (Quality + Speed)">
-              <option value="google/gemini-2.0-flash-001">
-                Gemini 2.0 Flash - Fast, 1M context, multimodal
-              </option>
-              <option value="deepseek/deepseek-v3">
-                DeepSeek V3 - Very cheap & capable
-              </option>
-              <option value="meta-llama/llama-3.3-70b-instruct">
-                Llama 3.3 70B - Strong open model, good price
-              </option>
-              <option value="qwen/qwen3-235b-a22b-2507">
-                Qwen3 235B - Top open model, frequent updates
-              </option>
-              <option value="openai/gpt-4o-mini">
-                GPT-4o Mini - Reliable, affordable
-              </option>
-            </optgroup>
-
-            <optgroup label="🏆 Premium Quality">
-              <option value="anthropic/claude-sonnet-4">
-                Claude 4 Sonnet - Best overall quality
-              </option>
-              <option value="anthropic/claude-opus-4">
-                Claude 4 Opus - Maximum quality (expensive)
-              </option>
-              <option value="google/gemini-2.5-pro">
-                Gemini 2.5 Pro - Premium, large context
-              </option>
-            </optgroup>
-          </select>
+             <!-- Model options will be populated dynamically -->
+           </select>
           
           <div id="favorites-list"></div>
           
