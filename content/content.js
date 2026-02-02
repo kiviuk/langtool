@@ -1,6 +1,10 @@
 (function() {
   'use strict';
 
+  // ═══════════════════════════════════════════════════════════════════════════
+  // CONSTANTS & STATE
+  // ═══════════════════════════════════════════════════════════════════════════
+
   const processedInputs = new WeakSet();
   const debounceTimers = new WeakMap();
   const DEBOUNCE_DELAY = 800;
@@ -21,6 +25,10 @@
   // Rate-limit queue
   const requestQueue = [];
   let isProcessingQueue = false;
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // INITIALIZATION & EVENT LISTENERS
+  // ═══════════════════════════════════════════════════════════════════════════
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
@@ -125,6 +133,10 @@
 
     setInterval(pollForYouTubeInputs, 1500);
   }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // INPUT DETECTION & PROCESSING
+  // ═══════════════════════════════════════════════════════════════════════════
 
   function attachInputListener(input) {
     if (processedInputs.has(input)) return;
@@ -232,6 +244,10 @@
         <div class="ai-col-right"></div>`;
     }
   }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // DASHBOARD UI - DISPLAY & RENDERING
+  // ═══════════════════════════════════════════════════════════════════════════
 
   function displaySuggestions(result, input) {
     hideSuggestions();
@@ -422,6 +438,10 @@
     return item;
   }
 
+  // ═══════════════════════════════════════════════════════════════════════════
+  // TEXT REPLACEMENT LOGIC
+  // ═══════════════════════════════════════════════════════════════════════════
+
   function applyCorrection(input, original, suggestion, el) {
     const text = getInputText(input);
     const clean = suggestion.replace(/([\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD00-\uDFFF])/g, '').trim();
@@ -535,6 +555,10 @@
       if (document.querySelectorAll('.suggestion-item, .vocab-card').length === 0) renderDashboardContent({ corrections: [], rephrasing: [], vocabulary: [] }, input);
     }, 200);
   }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // NOTIFICATIONS - FLASH, TOASTS & INDICATORS
+  // ═══════════════════════════════════════════════════════════════════════════
 
   function calculateFlashDuration(originalText, replacementText) {
     const original = (originalText || '').trim();
@@ -720,6 +744,10 @@
 
     flashAutoRemoveTimer = setTimeout(() => dismissFlash(flash), duration);
   }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // UTILITY FUNCTIONS - POSITIONING, COORDINATES, HELPERS
+  // ═══════════════════════════════════════════════════════════════════════════
 
   function positionDashboard(popup, input) {
     const pw = 500, ph = 400;
