@@ -1,0 +1,293 @@
+// Dashboard UI - rendering and display
+
+window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
+
+(function() {
+  'use strict';
+
+  const getState = () => window.AI_WRITING_ASSISTANT.state;
+  const getUtils = () => window.AI_WRITING_ASSISTANT.utils;
+
+  // ───────────────────────────────────────────────────────────────
+  // MODEL NAMES (duplicated from shared - no import system)
+  // ───────────────────────────────────────────────────────────────
+
+  const MODEL_NAMES = {
+    'google/gemini-2.0-flash-001': 'Gemini 2.0 Flash',
+    'meta-llama/llama-3.3-70b-instruct:free': 'Llama 3.3 70B Free',
+    'deepseek/deepseek-v3:free': 'DeepSeek V3 Free',
+    'openai/gpt-4o-mini': 'GPT-4o Mini',
+    'anthropic/claude-sonnet-4': 'Claude 4 Sonnet',
+    'anthropic/claude-opus-4': 'Claude 4 Opus',
+    'qwen/qwen3-235b-a22b-2507': 'Qwen3 235B',
+    'google/gemini-2.0-flash-lite-001': 'Gemini 2.0 Flash Lite',
+    'deepseek/deepseek-v3': 'DeepSeek V3',
+    'meta-llama/llama-3.3-70b-instruct': 'Llama 3.3 70B',
+    'google/gemini-2.5-pro': 'Gemini 2.5 Pro',
+    'tngtech/deepseek-r1t2-chimera:free': 'DeepSeek R1T2 Free',
+    'qwen/qwen3-coder:free': 'Qwen3 Coder Free'
+  };
+
+  // ───────────────────────────────────────────────────────────────
+  // DASHBOARD POSITIONING
+  // ───────────────────────────────────────────────────────────────
+
+  function positionDashboard(popup, input) {
+    const state = getState();
+    const utils = getUtils();
+    const pw = 500, ph = 400;
+    if (state.savedDashboardPosition) {
+      const v = utils.clampPosition(
+        parseInt(state.savedDashboardPosition.top),
+        parseInt(state.savedDashboardPosition.left),
+        pw,
+        ph
+      );
+      popup.style.top = v.top;
+      popup.style.left = v.left;
+      popup.setAttribute('data-dragged', 'true');
+      return;
+    }
+    
+    const coords = utils.getCursorCoords(input);
+    const sx = window.scrollX || document.documentElement.scrollLeft;
+    const sy = window.scrollY || document.documentElement.scrollTop;
+    let left = coords.x + sx - (pw / 2);
+    let top = coords.y + sy + coords.height + 15;
+    
+    if (left < 10) left = 10;
+    if (left + pw > window.innerWidth - 10) left = window.innerWidth - pw - 10;
+    if (window.innerHeight - (coords.y - window.scrollY) < ph + 50) {
+      top = coords.y + sy - ph - 30;
+    }
+    
+    popup.style.top = top + 'px';
+    popup.style.left = left + 'px';
+  }
+
+  // ───────────────────────────────────────────────────────────────
+  // SUGGESTION ITEM CREATION
+  // ───────────────────────────────────────────────────────────────
+
+  function createCorrectionItem(c, input) {
+    const item = document.createElement('div');
+    item.className = 'suggestion-item';
+    item.innerHTML = `
+      <div class="suggestion-header-container">
+        <div class="suggestion-header"><span style="text-decoration:line-through;color:#94a3b8">${c.original}</span> <span style="color:#3b82f6">→</span> ${c.suggestion}</div>
+        <span class="type-badge grammar">Fix</span>
+      </div>
+      ${c.explanation ? `<div class="explanation">${c.explanation}</div>` : ''}`;
+    item.onclick = () => window.AI_WRITING_ASSISTANT.replacement.applyCorrection(input, c.original, c.suggestion, item);
+    return item;
+  }
+
+  function createRephraseItem(r, input) {
+    const item = document.createElement('div');
+    item.className = 'suggestion-item rephrase-card';
+    const buttons = r.alternatives.map(alt => `<button class="rephrase-option-btn">${alt}</button>`).join('');
+    item.innerHTML = `
+      <div class="rephrase-original-label">Rewrite selection:</div>
+      <div class="rephrase-original-text">"${r.original}"</div>
+      <div class="rephrase-options-container">${buttons}</div>`;
+    item.querySelectorAll('.rephrase-option-btn').forEach((btn, i) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        window.AI_WRITING_ASSISTANT.replacement.applyCorrection(input, r.original, r.alternatives[i], item);
+      };
+    });
+    return item;
+  }
+
+  // ───────────────────────────────────────────────────────────────
+  // DASHBOARD DISPLAY
+  // ───────────────────────────────────────────────────────────────
+
+  function displaySuggestions(result, input) {
+    const state = getState();
+    const utils = getUtils();
+    window.AI_WRITING_ASSISTANT.notifications.hideSuggestions();
+    state.isDashboardOpen = true;
+    
+    const container = document.createElement('div');
+    container.className = 'ai-writing-suggestions show';
+    container.id = 'ai-writing-assistant-popup';
+
+    const header = document.createElement('div');
+    header.className = 'ai-popup-header draggable-header';
+    header.innerHTML = `
+      <div style="pointer-events:none"><span class="ai-header-title">Writing Intelligence</span></div>
+      <div style="display:flex; align-items:center;">
+        <button class="ai-refresh-btn">🔄</button>
+        <button class="ai-close-btn">✕</button>
+      </div>`;
+    
+    header.onmousedown = (e) => {
+      if (e.target.tagName === 'BUTTON') return;
+      state.isDragging = true;
+      const rect = container.getBoundingClientRect();
+      state.dragX = e.clientX - rect.left;
+      state.dragY = e.clientY - rect.top;
+      document.body.style.userSelect = 'none';
+    };
+    
+    header.querySelector('.ai-refresh-btn').onclick = (e) => {
+      e.stopPropagation();
+      const targetInput = state.activeInput || input;
+      window.AI_WRITING_ASSISTANT.requestQueue.requestCheck(
+        utils.getInputText(targetInput),
+        targetInput,
+        true
+      );
+    };
+    
+    header.querySelector('.ai-close-btn').onclick = (e) => {
+      e.stopPropagation();
+      window.AI_WRITING_ASSISTANT.notifications.hideSuggestions();
+    };
+    
+    container.appendChild(header);
+
+    const wrapper = document.createElement('div');
+    wrapper.className = 'ai-main-wrapper';
+    container.appendChild(wrapper);
+
+    const modelSection = document.createElement('div');
+    modelSection.className = 'ai-model-section';
+    modelSection.innerHTML = `
+      <div class="ai-model-indicator">Currently using: <span class="ai-current-model">Loading...</span></div>
+      <div class="ai-model-dropdown-container">
+        <select id="ai-popup-model-select" class="ai-popup-model-select">
+          <option value="">Loading favorites...</option>
+        </select>
+      </div>
+      <a href="#" class="ai-settings-link" onclick="browser.runtime.sendMessage({type:'OPEN_OPTIONS'}); return false;">More models in settings</a>
+    `;
+    container.appendChild(modelSection);
+
+    browser.storage.local.get(['model', 'modelFavorites'], (res) => {
+      const currentModel = res.model || 'google/gemini-2.0-flash-001';
+      const favorites = res.modelFavorites || [];
+      const select = modelSection.querySelector('#ai-popup-model-select');
+      const indicator = modelSection.querySelector('.ai-current-model');
+
+      indicator.textContent = MODEL_NAMES[currentModel] || currentModel;
+
+      if (favorites.length === 0) {
+        select.innerHTML = '<option value="">No favorites - select in settings</option>';
+      } else {
+        select.innerHTML = '';
+        favorites.forEach(modelId => {
+          const option = document.createElement('option');
+          option.value = modelId;
+          option.textContent = MODEL_NAMES[modelId] || modelId;
+          if (modelId === currentModel) option.selected = true;
+          select.appendChild(option);
+        });
+
+        select.addEventListener('change', (e) => {
+          const newModel = e.target.value;
+          if (newModel) {
+            browser.storage.local.set({ model: newModel });
+            indicator.textContent = MODEL_NAMES[newModel] || newModel;
+            const targetInput = state.activeInput || input;
+            window.AI_WRITING_ASSISTANT.requestQueue.requestCheck(
+              utils.getInputText(targetInput),
+              targetInput,
+              true
+            );
+          }
+        });
+      }
+    });
+
+    document.body.appendChild(container);
+
+    positionDashboard(container, input);
+    renderDashboardContent(result, input);
+  }
+
+  // ───────────────────────────────────────────────────────────────
+  // DASHBOARD CONTENT RENDERING
+  // ───────────────────────────────────────────────────────────────
+
+  function renderDashboardContent(result, input) {
+    const utils = getUtils();
+    const container = document.getElementById('ai-writing-assistant-popup');
+    if (!container) return;
+    const wrapper = container.querySelector('.ai-main-wrapper');
+    wrapper.innerHTML = '';
+
+    const leftCol = document.createElement('div');
+    leftCol.className = 'ai-col-left';
+
+    if (result.corrections?.length > 0) {
+      const sec = utils.createSection('Fixes');
+      result.corrections.forEach(c => sec.appendChild(createCorrectionItem(c, input)));
+      leftCol.appendChild(sec);
+    }
+
+    const isPerfectMessage = result.rephrasing?.length === 1 && result.rephrasing[0].original === 'perfect';
+
+    if (result.rephrasing?.length > 0 && !isPerfectMessage) {
+      const sec = utils.createSection('Rephrase');
+      result.rephrasing.forEach(r => sec.appendChild(createRephraseItem(r, input)));
+      leftCol.appendChild(sec);
+    }
+
+    if (isPerfectMessage) {
+      const sec = utils.createSection('Rephrase');
+      const item = document.createElement('div');
+      item.className = 'suggestion-item rephrase-card';
+      item.style.cursor = 'default';
+      item.innerHTML = `
+        <div class="rephrase-original-label">Assessment</div>
+        <div class="rephrase-original-text">"${result.rephrasing[0].alternatives[0]}"</div>`;
+      sec.appendChild(item);
+      leftCol.appendChild(sec);
+    }
+
+    if (!result.corrections?.length && !result.rephrasing?.length) {
+      leftCol.innerHTML = `<div class="empty-state"><p>All clear! ✨</p><button class="all-clear-refresh" id="force-check">Manual Refresh</button></div>`;
+      leftCol.querySelector('#force-check').onclick = () => {
+        window.AI_WRITING_ASSISTANT.requestQueue.requestCheck(
+          utils.getInputText(input),
+          input,
+          true
+        );
+      };
+    }
+    wrapper.appendChild(leftCol);
+
+    const rightCol = document.createElement('div');
+    rightCol.className = 'ai-col-right';
+    rightCol.innerHTML = '<div class="section-title">Vocabulary</div>';
+    
+    if (result.vocabulary?.length > 0) {
+      result.vocabulary.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'vocab-card';
+        card.innerHTML = `<div class="vocab-symbol">${item.symbol || '📖'}</div><div class="vocab-info"><div class="vocab-original">${item.word}</div><div class="vocab-synonym"><strong>${item.synonym}</strong></div>${item.context ? `<div class="vocab-context">${item.context}</div>` : ''}</div>`;
+        card.onclick = () => window.AI_WRITING_ASSISTANT.replacement.applyCorrection(input, item.word, item.synonym, card, 'vocabulary');
+        rightCol.appendChild(card);
+      });
+    } else {
+      rightCol.innerHTML += '<div class="empty-state">No synonyms.</div>';
+    }
+    
+    wrapper.appendChild(rightCol);
+  }
+
+  // ───────────────────────────────────────────────────────────────
+  // EXPORTS
+  // ───────────────────────────────────────────────────────────────
+
+  window.AI_WRITING_ASSISTANT.dashboard = {
+    displaySuggestions,
+    renderDashboardContent,
+    positionDashboard,
+    createCorrectionItem,
+    createRephraseItem
+  };
+
+})();
