@@ -344,4 +344,215 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   loadSettings();
+
+  // Keyboard Shortcut Setup
+  initKeyboardShortcutUI();
 });
+
+function initKeyboardShortcutUI() {
+  const addShortcutBtn = document.getElementById('addShortcutBtn');
+  const removeShortcutBtn = document.getElementById('removeShortcutBtn');
+  const shortcutDisplay = document.getElementById('shortcutDisplay');
+  const shortcutDialog = document.getElementById('shortcutDialog');
+  const captureArea = document.getElementById('captureArea');
+  const capturedKeys = document.getElementById('capturedKeys');
+  const conflictWarning = document.getElementById('conflictWarning');
+  const warningText = conflictWarning.querySelector('.warning-text');
+  const cancelShortcutBtn = document.getElementById('cancelShortcutBtn');
+  const okShortcutBtn = document.getElementById('okShortcutBtn');
+  const specialKeysBtn = document.getElementById('specialKeysBtn');
+  const specialKeysDialog = document.getElementById('specialKeysDialog');
+  const closeSpecialKeysBtn = document.getElementById('closeSpecialKeysBtn');
+
+  let currentCombo = null;
+
+  // Load existing shortcut
+  function loadShortcut() {
+    browser.storage.local.get('keyboardShortcut', (data) => {
+      if (data.keyboardShortcut) {
+        shortcutDisplay.innerHTML = '';
+        renderKeyPills(data.keyboardShortcut, shortcutDisplay);
+        addShortcutBtn.textContent = 'Change...';
+        removeShortcutBtn.classList.remove('hidden');
+      } else {
+        shortcutDisplay.innerHTML = '<span class="no-shortcut">Not set</span>';
+        addShortcutBtn.textContent = 'Add Shortcut...';
+        removeShortcutBtn.classList.add('hidden');
+      }
+    });
+  }
+
+  // Render key pills
+  function renderKeyPills(shortcut, container) {
+    shortcut.modifiers.forEach(mod => {
+      const pill = document.createElement('span');
+      pill.className = `key-pill modifier ${mod}`;
+      const symbol = getModifierSymbol(mod);
+      pill.textContent = symbol;
+      container.appendChild(pill);
+    });
+
+    const keyPill = document.createElement('span');
+    keyPill.className = 'key-pill letter';
+    keyPill.textContent = getKeyDisplay(shortcut.key);
+    container.appendChild(keyPill);
+  }
+
+  function getModifierSymbol(mod) {
+    const symbols = {
+      meta: '⌘',
+      ctrl: 'Ctrl',
+      shift: '⇧',
+      alt: '⌥'
+    };
+    return symbols[mod] || mod;
+  }
+
+  function getKeyDisplay(key) {
+    if (key === ' ') return 'Space';
+    return key.toUpperCase();
+  }
+
+  // Open capture dialog
+  addShortcutBtn.addEventListener('click', () => {
+    shortcutDialog.classList.remove('hidden');
+    captureArea.classList.add('active');
+    capturedKeys.innerHTML = '<span class="placeholder">Press shortcut keys...</span>';
+    conflictWarning.classList.add('hidden');
+    okShortcutBtn.disabled = true;
+    currentCombo = null;
+
+    setTimeout(() => {
+      document.addEventListener('keydown', handleKeyPress, true);
+    }, 100);
+  });
+
+  // Close capture dialog
+  function closeDialog() {
+    shortcutDialog.classList.add('hidden');
+    captureArea.classList.remove('active');
+    document.removeEventListener('keydown', handleKeyPress, true);
+    currentCombo = null;
+  }
+
+  cancelShortcutBtn.addEventListener('click', closeDialog);
+
+  // Handle key press in capture dialog
+  async function handleKeyPress(e) {
+    e.preventDefault();
+    e.stopPropagation();
+
+    // Ignore modifier-only presses
+    if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) {
+      return;
+    }
+
+    const modifiers = [];
+    if (e.metaKey) modifiers.push('meta');
+    if (e.ctrlKey) modifiers.push('ctrl');
+    if (e.shiftKey) modifiers.push('shift');
+    if (e.altKey) modifiers.push('alt');
+
+    // Require at least one modifier
+    if (modifiers.length === 0) {
+      capturedKeys.innerHTML = '<span class="placeholder">Please include a modifier key (Cmd, Ctrl, Shift, or Alt)</span>';
+      conflictWarning.classList.add('hidden');
+      okShortcutBtn.disabled = true;
+      return;
+    }
+
+    currentCombo = {
+      key: e.key.toLowerCase(),
+      modifiers: modifiers.sort(),
+      display: formatDisplay(modifiers, e.key)
+    };
+
+    // Display captured keys
+    capturedKeys.innerHTML = '';
+    currentCombo.modifiers.forEach(mod => {
+      const pill = document.createElement('span');
+      pill.className = `key-pill modifier ${mod}`;
+      pill.textContent = getModifierSymbol(mod);
+      capturedKeys.appendChild(pill);
+    });
+
+    const keyPill = document.createElement('span');
+    keyPill.className = 'key-pill letter';
+    keyPill.textContent = getKeyDisplay(e.key);
+    capturedKeys.appendChild(keyPill);
+
+    // Always enable OK button when valid combo captured
+    conflictWarning.classList.add('hidden');
+    okShortcutBtn.disabled = false;
+  }
+
+  function formatDisplay(modifiers, key) {
+    return modifiers.map(getModifierSymbol).join('') + getKeyDisplay(key);
+  }
+
+  // Save shortcut
+  okShortcutBtn.addEventListener('click', () => {
+    if (currentCombo) {
+      browser.storage.local.set({ keyboardShortcut: currentCombo }, () => {
+        loadShortcut();
+        closeDialog();
+      });
+    }
+  });
+
+  // Remove shortcut
+  removeShortcutBtn.addEventListener('click', () => {
+    browser.storage.local.remove('keyboardShortcut', () => {
+      loadShortcut();
+    });
+  });
+
+  // Special keys dialog
+  specialKeysBtn.addEventListener('click', () => {
+    specialKeysDialog.classList.remove('hidden');
+  });
+
+  closeSpecialKeysBtn.addEventListener('click', () => {
+    specialKeysDialog.classList.add('hidden');
+  });
+
+  // Special key buttons
+  specialKeysDialog.querySelectorAll('.special-keys-grid button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.key;
+
+      if (currentCombo) {
+        currentCombo.key = key.toLowerCase();
+        currentCombo.display = formatDisplay(currentCombo.modifiers, key);
+
+        capturedKeys.innerHTML = '';
+        currentCombo.modifiers.forEach(mod => {
+          const pill = document.createElement('span');
+          pill.className = `key-pill modifier ${mod}`;
+          pill.textContent = getModifierSymbol(mod);
+          capturedKeys.appendChild(pill);
+        });
+
+        const keyPill = document.createElement('span');
+        keyPill.className = 'key-pill letter';
+        keyPill.textContent = getKeyDisplay(key);
+        capturedKeys.appendChild(keyPill);
+
+        checkConflict(currentCombo).then(conflict => {
+          if (conflict) {
+            warningText.textContent = conflict.message;
+            conflictWarning.classList.remove('hidden');
+            okShortcutBtn.disabled = true;
+          } else {
+            conflictWarning.classList.add('hidden');
+            okShortcutBtn.disabled = false;
+          }
+        });
+      }
+
+      specialKeysDialog.classList.add('hidden');
+    });
+  });
+
+  loadShortcut();
+}

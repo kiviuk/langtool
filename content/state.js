@@ -29,6 +29,7 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
   let flashAutoRemoveTimer = null;
   let isProcessingQueue = false;
   let debug = false;
+  let keyboardShortcut = null;
 
   // Export to global namespace
   window.AI_WRITING_ASSISTANT.state = {
@@ -80,10 +81,13 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
     set isProcessingQueue(val) { isProcessingQueue = val; },
     
     get debug() { return debug; },
-    set debug(val) { 
+    set debug(val) {
       debug = val;
       console.log(`[AI Writing Assistant] Debug mode ${val ? 'enabled' : 'disabled'}`);
-    }
+    },
+
+    get keyboardShortcut() { return keyboardShortcut; },
+    set keyboardShortcut(val) { keyboardShortcut = val; }
   };
 
 })();

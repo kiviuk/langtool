@@ -50,11 +50,28 @@
       </div>
       
       <h2>Behavior Settings</h2>
-      
+
       <div class="form-group">
         <label for="debounceDelay">Check Delay (ms): <span class="range-value" id="debounceValue">800</span></label>
         <input type="range" id="debounceDelay" min="300" max="3000" step="100" value="800">
         <p class="note">How long to wait after typing stops before checking. Higher = fewer API calls.</p>
+      </div>
+
+      <div class="form-group">
+        <label>Keyboard Shortcut</label>
+        <p class="note">Press a key combination anywhere on webpages to toggle the AI assistant</p>
+        
+        <div class="shortcut-row">
+          <div id="shortcutDisplay" class="shortcut-display">
+            <span class="no-shortcut">Not set</span>
+          </div>
+          <button type="button" id="addShortcutBtn" class="ai-btn">
+            Add Shortcut...
+          </button>
+          <button type="button" id="removeShortcutBtn" class="ai-btn secondary hidden">
+            Remove
+          </button>
+        </div>
       </div>
       
       <div class="form-group">
@@ -74,7 +91,62 @@
       </div>
     </form>
   </div>
-  
+
+  <!-- PyCharm-style Shortcut Dialog -->
+  <div id="shortcutDialog" class="shortcut-dialog hidden">
+    <div class="dialog-content">
+      <h3>Enter Keyboard Shortcut</h3>
+
+      <div class="shortcut-capture-area" id="captureArea">
+        <div id="capturedKeys" class="key-pills-container">
+          <span class="placeholder">Press shortcut keys...</span>
+        </div>
+      </div>
+
+      <div id="conflictWarning" class="conflict-warning hidden">
+        <span class="warning-icon">⚠️</span>
+        <span class="warning-text"></span>
+      </div>
+
+      <div class="special-keys-hint">
+        <button type="button" id="specialKeysBtn" class="link-btn">
+          Enter special keys (Enter, Escape, Tab...)
+        </button>
+      </div>
+
+      <div class="dialog-actions">
+        <button type="button" id="cancelShortcutBtn" class="ai-btn secondary">Cancel</button>
+        <button type="button" id="okShortcutBtn" class="ai-btn" disabled>OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Special Keys Sub-Dialog -->
+  <div id="specialKeysDialog" class="special-keys-dialog hidden">
+    <div class="dialog-content">
+      <h3>Select Special Key</h3>
+      <div class="special-keys-grid">
+        <button data-key="Enter">Enter ↵</button>
+        <button data-key="Escape">Esc</button>
+        <button data-key="Tab">Tab ⇥</button>
+        <button data-key="Space">Space</button>
+        <button data-key="Backspace">⌫ Backspace</button>
+        <button data-key="Delete">Del</button>
+        <button data-key="ArrowUp">↑ Up</button>
+        <button data-key="ArrowDown">↓ Down</button>
+        <button data-key="ArrowLeft">← Left</button>
+        <button data-key="ArrowRight">→ Right</button>
+        <button data-key="Home">Home</button>
+        <button data-key="End">End</button>
+        <button data-key="PageUp">Page Up</button>
+        <button data-key="PageDown">Page Down</button>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" id="closeSpecialKeysBtn" class="ai-btn secondary">Cancel</button>
+      </div>
+    </div>
+  </div>
+
   <script src="options.js"></script>
 </body>
 </html>

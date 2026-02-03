@@ -264,6 +264,53 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
     wrapper.appendChild(rightCol);
   }
 
+  function toggle() {
+    const state = getState();
+    const notifications = window.AI_WRITING_ASSISTANT.notifications;
+    const utils = window.AI_WRITING_ASSISTANT.utils;
+
+    if (state.isDashboardOpen) {
+      notifications.hideSuggestions();
+      return;
+    }
+
+    let input = state.activeInput;
+
+    if (input && document.body.contains(input)) {
+      // Valid last input exists. Use it regardless of current focus.
+    } else {
+      // Fallback: Check what currently has focus
+      input = document.activeElement;
+
+      // Last Resort: If no focus or focus is invalid, just find ANY text input on page
+      if (!input || !utils.isTextInput(input)) {
+        input = document.querySelector('textarea, [contenteditable="true"]');
+      }
+    }
+
+    if (!input) {
+      console.log('[Dashboard] Toggle: No input found.');
+      notifications.showErrorToast('Please click inside a text box first.');
+      return;
+    }
+
+    state.activeInput = input;
+
+    const text = utils.getInputText(input);
+    if (text.length < state.MIN_LENGTH) {
+      notifications.showErrorToast('Please type at least ' + state.MIN_LENGTH + ' characters first.');
+      return;
+    }
+
+    const results = state.currentResults;
+    if (results) {
+      displaySuggestions(results, input);
+    } else {
+      displaySuggestions(null, input);
+      window.AI_WRITING_ASSISTANT.requestQueue.requestCheck(text, input, true);
+    }
+  }
+
   // ───────────────────────────────────────────────────────────────
   // EXPORTS
   // ───────────────────────────────────────────────────────────────
@@ -273,7 +320,8 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
     renderDashboardContent,
     positionDashboard,
     createCorrectionItem,
-    createRephraseItem
+    createRephraseItem,
+    toggle
   };
 
 })();

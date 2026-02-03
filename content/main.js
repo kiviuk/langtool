@@ -11,6 +11,7 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
   const getInputDetection = () => window.AI_WRITING_ASSISTANT.inputDetection;
   const getRequestQueue = () => window.AI_WRITING_ASSISTANT.requestQueue;
   const getNotifications = () => window.AI_WRITING_ASSISTANT.notifications;
+  const getUiDashboard = () => window.AI_WRITING_ASSISTANT.dashboard;
 
   // ───────────────────────────────────────────────────────────────
   // INITIALIZATION
@@ -25,7 +26,16 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
   function init() {
     console.log('[AI Writing Assistant] Initializing...');
     console.log('[AI Writing Assistant] Namespace:', window.AI_WRITING_ASSISTANT);
-    
+
+    // Load keyboard shortcut from storage
+    browser.storage.local.get('keyboardShortcut', (data) => {
+      const state = getState();
+      if (data.keyboardShortcut) {
+        state.keyboardShortcut = data.keyboardShortcut;
+        console.log('[AI Writing Assistant] Keyboard shortcut loaded:', data.keyboardShortcut.display);
+      }
+    });
+
     // Small delay to ensure all modules are fully loaded
     setTimeout(() => {
       const inputDetection = getInputDetection();
@@ -33,25 +43,27 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
       const utils = getUtils();
       const requestQueue = getRequestQueue();
       const notifications = getNotifications();
-      
+       const dashboard = getUiDashboard();
+
       console.log('[AI Writing Assistant] Modules loaded:', {
         inputDetection: !!inputDetection,
         state: !!state,
         utils: !!utils,
         requestQueue: !!requestQueue,
-        notifications: !!notifications
+        notifications: !!notifications,
+        dashboard: !!dashboard
       });
-      
-      if (!inputDetection || !state || !utils || !requestQueue || !notifications) {
+
+      if (!inputDetection || !state || !utils || !requestQueue || !notifications || !dashboard) {
         console.error('[AI Writing Assistant] Some modules failed to load!');
         return;
       }
-      
-      setupInit(inputDetection, state, utils, requestQueue, notifications);
+
+      setupInit(inputDetection, state, utils, requestQueue, notifications, dashboard);
     }, 100);
   }
 
-  function setupInit(inputDetection, state, utils, requestQueue, notifications) {
+  function setupInit(inputDetection, state, utils, requestQueue, notifications, dashboard) {
     inputDetection.processAllInputs();
     
     // MutationObserver for dynamic content
@@ -129,6 +141,37 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
           notifications.hideSuggestions();
         }
       }
+
+      // Custom keyboard shortcut toggle
+      if (state.keyboardShortcut) {
+        const shortcut = state.keyboardShortcut;
+        const modifiers = shortcut.modifiers;
+
+        const hasAllModifiers = modifiers.every(mod => {
+          if (mod === 'meta') return e.metaKey;
+          if (mod === 'ctrl') return e.ctrlKey;
+          if (mod === 'shift') return e.shiftKey;
+          if (mod === 'alt') return e.altKey;
+          return false;
+        });
+
+        const hasOnlyRequiredModifiers = ['meta', 'ctrl', 'shift', 'alt'].every(mod => {
+          if (modifiers.includes(mod)) {
+            return true;
+          }
+          if (mod === 'meta' && !modifiers.includes('meta')) return !e.metaKey;
+          if (mod === 'ctrl' && !modifiers.includes('ctrl')) return !e.ctrlKey;
+          if (mod === 'shift' && !modifiers.includes('shift')) return !e.shiftKey;
+          if (mod === 'alt' && !modifiers.includes('alt')) return !e.altKey;
+          return true;
+        });
+
+        if (hasAllModifiers && e.key.toLowerCase() === shortcut.key) {
+          e.preventDefault();
+          e.stopPropagation();
+          toggleDashboard();
+        }
+      }
     });
 
     // Dashboard dragging
@@ -158,6 +201,26 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
 
     if (location.hostname.includes('youtube.com') || location.hostname.includes('youtubekids.com')) {
       setInterval(inputDetection.pollForYouTubeInputs, 1500);
+    }
+  }
+
+  function toggleDashboard() {
+    const state = getState();
+    const dashboard = getUiDashboard();
+    const notifications = getNotifications();
+
+    if (state.isDashboardOpen) {
+      notifications.hideSuggestions();
+    } else {
+      if (dashboard.toggle) {
+        dashboard.toggle();
+      } else {
+        console.log('[AI Writing Assistant] Toggle dashboard...');
+        const popup = document.getElementById('ai-writing-assistant-popup');
+        if (popup) {
+          notifications.hideSuggestions();
+        }
+      }
     }
   }
 
