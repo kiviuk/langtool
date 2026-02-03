@@ -125,6 +125,12 @@ Extension now has:
 }
 ```
 
+---
+
+## 📖 Developer Resources
+- **[Architecture Diagram](arch.md)**: Visual overview of components and data flow.
+- **[Developer Guide](DEVELOPER_GUIDE.md)**: In-depth guide for new contributors, module map, and "How to Update" instructions.
+
 **Files Added/Modified:**
 1. `options/options.html` - Added shortcut UI with capture dialog
 2. `options/options.css` - Styling for key pills and modal

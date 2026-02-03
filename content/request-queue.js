@@ -76,11 +76,14 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
     }
 
     try {
+      console.log('[Request Queue] Sending message CHECK_TEXT for text length:', text.length);
       const response = await browser.runtime.sendMessage({
         type: 'CHECK_TEXT',
         text: text,
         context: { paragraph: text, force: isForced }
       });
+      
+      console.log('[Request Queue] Response received:', !!response.success);
       
       if (response.success && response.result) {
         state.currentResults = response.result;

@@ -108,6 +108,101 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
     return s;
   }
 
+  function getRangeCoords(input, start, end) {
+    if (input.isContentEditable) {
+      const range = document.createRange();
+      try {
+        const textNodes = [];
+        const walk = document.createTreeWalker(input, NodeFilter.SHOW_TEXT, null, false);
+        let node;
+        while(node = walk.nextNode()) textNodes.push(node);
+
+        let currentOffset = 0;
+        let startNode, startOffset, endNode, endOffset;
+
+        for (const node of textNodes) {
+          const len = node.textContent.length;
+          if (!startNode && currentOffset + len >= start) {
+            startNode = node;
+            startOffset = start - currentOffset;
+          }
+          if (!endNode && currentOffset + len >= end) {
+            endNode = node;
+            endOffset = end - currentOffset;
+            break;
+          }
+          currentOffset += len;
+        }
+
+        if (startNode && endNode) {
+          range.setStart(startNode, startOffset);
+          range.setEnd(endNode, endOffset);
+          const rects = range.getClientRects();
+          return Array.from(rects).map(rect => ({
+            x: rect.left,
+            y: rect.top,
+            width: rect.width,
+            height: rect.height
+          }));
+        }
+      } catch (e) {
+        console.error('[Utils] Error getting contenteditable range rects:', e);
+      }
+    } else {
+      // Robust Mirror Div Technique for Textareas
+      return getMirrorRects(input, start, end);
+    }
+    return [];
+  }
+
+  function getMirrorRects(input, start, end) {
+    const style = window.getComputedStyle(input);
+    const div = document.createElement('div');
+    
+    // Copy essential styles
+    const props = [
+      'direction', 'boxSizing', 'width', 'height', 'overflowX', 'overflowY',
+      'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth',
+      'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
+      'fontStyle', 'fontVariant', 'fontWeight', 'fontStretch', 'fontSize', 'lineHeight',
+      'fontFamily', 'textAlign', 'textTransform', 'textIndent', 'letterSpacing', 'wordSpacing',
+      'whiteSpace', 'wordWrap', 'wordBreak'
+    ];
+    
+    div.style.position = 'absolute';
+    div.style.visibility = 'hidden';
+    div.style.left = '-9999px';
+    div.style.top = '0';
+    props.forEach(p => { div.style[p] = style[p]; });
+    
+    // Standardize text content for mirroring
+    const text = input.value;
+    div.textContent = text.substring(0, start);
+    
+    const span = document.createElement('span');
+    span.textContent = text.substring(start, end);
+    div.appendChild(span);
+    
+    document.body.appendChild(div);
+    
+    // Get coordinates relative to the div
+    const inputRect = input.getBoundingClientRect();
+    const rects = span.getClientRects();
+    
+    const results = Array.from(rects).map(r => {
+      // Adjust for scroll position of the actual textarea
+      return {
+        x: inputRect.left + r.left - div.scrollLeft, 
+        y: inputRect.top + r.top - input.scrollTop,
+        width: r.width,
+        height: r.height || parseInt(style.lineHeight)
+      };
+    });
+    
+    document.body.removeChild(div);
+    return results;
+  }
+
   // ───────────────────────────────────────────────────────────────
   // EXPORTS (via global namespace)
   // ───────────────────────────────────────────────────────────────
@@ -117,6 +212,7 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
     isTextInput,
     clampPosition,
     getCursorCoords,
+    getRangeCoords,
     getCaretCoordinates,
     createSection
   };

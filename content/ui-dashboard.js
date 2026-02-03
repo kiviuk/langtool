@@ -58,12 +58,28 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
   function createCorrectionItem(c, input) {
     const item = document.createElement('div');
     item.className = 'suggestion-item';
+    item.setAttribute('data-original', c.original);
     item.innerHTML = `
       <div class="suggestion-header-container">
         <div class="suggestion-header"><span style="text-decoration:line-through;color:#94a3b8">${c.original}</span> <span style="color:#3b82f6">→</span> ${c.suggestion}</div>
         <span class="type-badge grammar">Fix</span>
       </div>
       ${c.explanation ? `<div class="explanation">${c.explanation}</div>` : ''}`;
+    
+    item.onmouseenter = () => {
+      document.querySelectorAll('.ai-squiggle-element').forEach(el => el.style.opacity = '0.1');
+      const text = window.AI_WRITING_ASSISTANT.utils.getInputText(input);
+      const index = text.indexOf(c.original);
+      if (index !== -1) {
+        window.AI_WRITING_ASSISTANT.notifications.showSquiggle(input, index, index + c.original.length, 'grammar highlight');
+      }
+    };
+    
+    item.onmouseleave = () => {
+      document.querySelectorAll('.highlight').forEach(el => el.remove());
+      document.querySelectorAll('.ai-squiggle-element').forEach(el => el.style.opacity = '1');
+    };
+
     item.onclick = () => window.AI_WRITING_ASSISTANT.replacement.applyCorrection(input, c.original, c.suggestion, item);
     return item;
   }
@@ -76,6 +92,21 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
       <div class="rephrase-original-label">Rewrite selection:</div>
       <div class="rephrase-original-text">"${r.original}"</div>
       <div class="rephrase-options-container">${buttons}</div>`;
+    
+    item.onmouseenter = () => {
+      document.querySelectorAll('.ai-squiggle-element').forEach(el => el.style.opacity = '0.1');
+      const text = window.AI_WRITING_ASSISTANT.utils.getInputText(input);
+      const index = text.indexOf(r.original);
+      if (index !== -1) {
+        window.AI_WRITING_ASSISTANT.notifications.showSquiggle(input, index, index + r.original.length, 'style highlight');
+      }
+    };
+    
+    item.onmouseleave = () => {
+      document.querySelectorAll('.highlight').forEach(el => el.remove());
+      document.querySelectorAll('.ai-squiggle-element').forEach(el => el.style.opacity = '1');
+    };
+
     item.querySelectorAll('.rephrase-option-btn').forEach((btn, i) => {
       btn.onclick = (e) => {
         e.stopPropagation();

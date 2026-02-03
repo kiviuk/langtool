@@ -1,40 +1,3 @@
-.ai-status-indicator {
-  position: absolute;
-  z-index: 2147483646;
-  width: 20px;
-  height: 20px;
-  background: #f97316;
-  color: white;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  font-weight: bold;
-  font-size: 11px;
-  box-shadow: 0 0 10px rgba(249, 115, 22, 0.5);
-  border: 2px solid white;
-  user-select: none;
-  animation: ai-bounce 0.5s ease-out;
-  opacity: 0.8;
-  pointer-events: auto;
-  transition: opacity 0.3s ease, transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-}
-
-@keyframes ai-bounce {
-  0% { transform: scale(0); }
-  70% { transform: scale(1.2); }
-  100% { transform: scale(1); }
-}
-
-.ai-status-indicator:hover {
-  transform: scale(1.1);
-  opacity: 1;
-}
-
-.ai-status-indicator.has-errors {
-  background: #f97316;
-}
 
 .ai-writing-suggestions {
   position: absolute;
@@ -65,6 +28,14 @@
   border-bottom: 1px solid #e2e8f0;
   cursor: move;
   user-select: none;
+}
+
+.ai-header-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: #1e40af;
+  text-transform: uppercase;
+  letter-spacing: 1px;
 }
 
 .draggable-header {
@@ -439,6 +410,38 @@
   background: rgba(255, 255, 255, 0.3);
 }
 
+/* Inline Squiggle System */
+.ai-squiggle-element {
+  background-repeat: repeat-x;
+  background-position: bottom;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+  filter: drop-shadow(0 1px 1px rgba(0,0,0,0.1));
+}
+
+.ai-squiggle-element.grammar {
+  /* Red */
+}
+
+.ai-squiggle-element.clarity {
+  /* Yellow */
+}
+
+.ai-squiggle-element.style {
+  /* Green */
+}
+
+.ai-squiggle-element.highlight {
+  opacity: 1 !important;
+  height: 8px !important;
+  z-index: 2147483648 !important;
+}
+
+#ai-squiggle-interaction-layer div:hover {
+  background: rgba(59, 130, 246, 0.05);
+  border-radius: 2px;
+}
+
 .ai-replacement-flash:hover {
   transform: translateY(0) scale(1.02) !important;
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25) !important;
@@ -476,10 +479,6 @@
     color: #60a5fa;
   }
 
-  .ai-status-indicator {
-    background: #f97316;
-    border-color: #1e1e1e;
-  }
 
   .ai-main-wrapper {
     background: #1e1e1e;

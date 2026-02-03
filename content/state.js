@@ -28,8 +28,9 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
   let currentFlash = null;
   let flashAutoRemoveTimer = null;
   let isProcessingQueue = false;
-  let debug = false;
+   let debug = false;
   let keyboardShortcut = null;
+  let scrollHandler = null;
 
   // Export to global namespace
   window.AI_WRITING_ASSISTANT.state = {
@@ -87,7 +88,10 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
     },
 
     get keyboardShortcut() { return keyboardShortcut; },
-    set keyboardShortcut(val) { keyboardShortcut = val; }
+    set keyboardShortcut(val) { keyboardShortcut = val; },
+
+    get scrollHandler() { return scrollHandler; },
+    set scrollHandler(val) { scrollHandler = val; }
   };
 
 })();

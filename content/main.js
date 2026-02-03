@@ -25,8 +25,7 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
 
   function init() {
     console.log('[AI Writing Assistant] Initializing...');
-    console.log('[AI Writing Assistant] Namespace:', window.AI_WRITING_ASSISTANT);
-
+    
     // Load keyboard shortcut from storage
     browser.storage.local.get('keyboardShortcut', (data) => {
       const state = getState();
@@ -93,6 +92,14 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
       childList: true,
       subtree: true,
       attributeFilter: ['contenteditable']
+    });
+
+    // Handle window resize to reposition squiggles/badge
+    window.addEventListener('resize', () => {
+      const state = getState();
+      if (state.activeInput && state.currentResults) {
+        window.AI_WRITING_ASSISTANT.notifications.showIndicator(state.activeInput, state.currentResults);
+      }
     });
 
     // Selection-based checking
