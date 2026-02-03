@@ -197,6 +197,7 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
         }
       }
       state.isDragging = false;
+      document.body.style.userSelect = '';
     });
 
     if (location.hostname.includes('youtube.com') || location.hostname.includes('youtubekids.com')) {
