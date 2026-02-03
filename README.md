@@ -104,6 +104,51 @@ Extension now has:
 ✅ Debug infrastructure for troubleshooting  
 ✅ User-facing error notifications  
 ✅ Graceful degradation on failures  
+✅ PyCharm-style keyboard shortcut system  
+✅ Text copying restored after dashboard drag  
+
+🚀 NEW: Keyboard Shortcut Feature
+**Implementation:**
+- PyCharm-style visual key pill display (`[⌘] [⇧] [D]`)
+- Customizable shortcuts via options page
+- Works on all webpages (content script context)
+- No browser.commands API dependency
+
+**Storage Format:**
+```javascript
+{
+  keyboardShortcut: {
+    key: 'd',
+    modifiers: ['meta', 'shift'],
+    display: '⌘⇧D'
+  }
+}
+```
+
+**Files Added/Modified:**
+1. `options/options.html` - Added shortcut UI with capture dialog
+2. `options/options.css` - Styling for key pills and modal
+3. `options/options.js` - Full shortcut capture logic (250+ lines)
+4. `content/state.js` - Added `keyboardShortcut` property
+5. `content/main.js` - Added global keydown listener + `toggleDashboard()` function
+6. `content/ui-dashboard.js` - Added `toggle()` method
+
+**Bug Fixes Completed:**
+1. **Copy/Paste Bug:** After dragging dashboard, `userSelect: none` wasn't restored
+   - Fixed: Added `document.body.style.userSelect = ''` to mouseup handler (`main.js:200`)
+2. **Module Export Bug:** Keyboard shortcut didn't work due to export name mismatch
+   - Fixed: `ui-dashboard.js` exports to `dashboard`, but `main.js` looked for `uiDashboard`
+   - Changed `main.js` line 14: `getUiDashboard()` → `getDashboard()`
+   - Renamed all `uiDashboard` references to `dashboard` in `main.js`
+
+**Testing Checklist:**
+1. Open settings → "Add Shortcut..." → Press `Cmd+Option+P` → OK
+2. On webpage with text input → Type >10 chars → Press shortcut → Dashboard opens
+3. Press shortcut again → Dashboard closes
+4. Press ESC → Dashboard closes
+5. Select text in textarea/contenteditable → Dashboard opens with suggestions
+6. Drag dashboard → Release → Try copying text from page → Should work
+
 Remaining Considerations (Future):
 1. CSS Variables - Reduce dark mode duplication (30-60 min)
 2. Type Safety - JSDoc comments for key functions

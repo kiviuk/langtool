@@ -333,6 +333,8 @@ main (ALL)
 - [ ] Double-click word → Shows synonyms
 - [ ] Dashboard appears correctly positioned
 - [ ] Dashboard is draggable
+- [ ] **Keyboard shortcut toggle dashboard**
+- [ ] **Text copying works after dragging dashboard**
 
 ### ✅ Replacements
 - [ ] Click correction → Replaces text correctly
@@ -358,6 +360,20 @@ main (ALL)
 - [ ] Favorites dropdown works
 - [ ] Model switching works
 - [ ] Options page still works
+- [ ] **Keyboard shortcut configuration persists**
+- [ ] **Special keys (Enter, Escape, Tab) work in shortcut capture**
+- [ ] **Conflict detection bypassed (intentional design choice)**
+
+### ✅ Keyboard Shortcut Feature
+- [ ] Options page: Add/Change/Remove shortcut buttons work
+- [ ] Options page: Visual key pills show correctly (`[⌘] [⇧] [D]`)
+- [ ] Options page: Special keys dialog opens/closes correctly
+- [ ] Shortcut saves to browser storage
+- [ ] Shortcut loads on extension reload
+- [ ] Shortcut triggers dashboard toggle on webpages
+- [ ] Dashboard toggles (open/close) with same shortcut
+- [ ] No interference with browser/system shortcuts
+- [ ] Copy/paste works after dashboard drag (userSelect restored)
 
 ---
 
@@ -404,6 +420,44 @@ language-tool/
 - Uses `window.AI_WRITING_ASSISTANT` global
 - **Tradeoff:** Simple pattern, no build required
 - **Alternative:** ES6 modules + build step (more complex)
+
+## ✅ Keyboard Shortcut Feature (NEW)
+**Implemented:** February 3, 2026  
+**Status:** Complete and tested
+
+### Files Modified:
+- `options/options.html` - Added shortcut UI with capture dialog
+- `options/options.css` - Styling for key pills and modal
+- `options/options.js` - Full shortcut capture logic (250+ lines)
+- `content/state.js` - Added `keyboardShortcut` property
+- `content/main.js` - Added global keydown listener + `toggleDashboard()` function
+- `content/ui-dashboard.js` - Added `toggle()` method
+
+### Key Features:
+- PyCharm-style visual key pill display (`[⌘] [⇧] [D]`)
+- Customizable shortcuts via options page
+- Special key support (Enter, Escape, Tab, etc.)
+- Works on all webpages (content script context)
+- No browser.commands API dependency
+
+### Bug Fixes:
+1. **Copy/Paste Bug:** After dragging dashboard, `userSelect: none` wasn't restored
+   - Fixed: Added `document.body.style.userSelect = ''` to mouseup handler (`main.js:200`)
+2. **Module Export Bug:** Keyboard shortcut didn't work due to export name mismatch
+   - Fixed: `ui-dashboard.js` exports to `dashboard`, but `main.js` looked for `uiDashboard`
+   - Changed `main.js` line 14: `getUiDashboard()` → `getDashboard()`
+   - Renamed all `uiDashboard` references to `dashboard` in `main.js`
+
+### Storage Format:
+```javascript
+{
+  keyboardShortcut: {
+    key: 'd',
+    modifiers: ['meta', 'shift'],
+    display: '⌘⇧D'
+  }
+}
+```
 
 ---
 

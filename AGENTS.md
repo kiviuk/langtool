@@ -195,3 +195,18 @@ This is a vanilla Firefox/Chrome extension with no build system. To test:
 - Wrap setInterval: `if (location.hostname.includes('example.com')) { setInterval(fn, interval); }`
 - Avoid global intervals that check hostname internally - creates unnecessary timer overhead
 - Use MutationObserver for most dynamic content detection instead of polling
+
+**Keyboard Shortcuts:**
+- PyCharm-style visual key pill display (`[⌘] [⇧] [D]`)
+- Custom shortcut capture with special key support (Enter, Escape, Tab, etc.)
+- Storage format: `{ key: 'd', modifiers: ['meta', 'shift'], display: '⌘⇧D' }`
+- Global keydown listener in `main.js` with modifier checking
+- `toggleDashboard()` function to show/hide dashboard
+- Options page integration with Add/Change/Remove buttons
+- No browser.commands API dependency - custom implementation works in content script context
+
+**Drag & Drop Fixes:**
+- After dragging dashboard, restore `userSelect: ''` to re-enable text selection
+- Set `document.body.style.userSelect = 'none'` on drag start (`ui-dashboard.js:117`)
+- Restore with `document.body.style.userSelect = ''` on drag end (`main.js:200`)
+- Prevents copy/paste functionality loss after dashboard interactions
