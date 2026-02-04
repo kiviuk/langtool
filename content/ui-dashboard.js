@@ -226,9 +226,15 @@ function displaySuggestions(result, input) {
           <option value="">Loading favorites...</option>
         </select>
       </div>
-      <a href="#" class="ai-settings-link" onclick="browser.runtime.sendMessage({type:'OPEN_OPTIONS'}); return false;">More models in settings</a>
+      <a href="#" class="ai-settings-link">More models in settings</a>
     `;
     container.appendChild(modelSection);
+    
+    // Add CSP-compliant event listener for settings link
+    modelSection.querySelector('.ai-settings-link').addEventListener('click', (e) => {
+      e.preventDefault();
+      browser.runtime.sendMessage({type: 'OPEN_OPTIONS'});
+    });
 
     browser.storage.local.get(['model', 'modelFavorites'], (res) => {
       const currentModel = res.model || 'google/gemini-2.0-flash-001';
