@@ -188,16 +188,16 @@ function displaySuggestions(result, input) {
     
     header.onmousedown = (e) => {
       if (e.target.tagName === 'BUTTON') return;
-      state.isDragging = true;
+      currentState.isDragging = true;
       const rect = container.getBoundingClientRect();
-      state.dragX = e.clientX - rect.left;
-      state.dragY = e.clientY - rect.top;
+      currentState.dragX = e.clientX - rect.left;
+      currentState.dragY = e.clientY - rect.top;
       document.body.style.userSelect = 'none';
     };
     
     header.querySelector('.ai-refresh-btn').onclick = (e) => {
       e.stopPropagation();
-      const targetInput = state.activeInput || input;
+      const targetInput = currentState.activeInput || input;
       window.AI_WRITING_ASSISTANT.requestQueue.requestCheck(
         utils.getInputText(targetInput),
         targetInput,
@@ -208,7 +208,7 @@ function displaySuggestions(result, input) {
     header.querySelector('.ai-close-btn').onclick = (e) => {
       e.stopPropagation();
       window.AI_WRITING_ASSISTANT.notifications.hideSuggestions();
-      state.isDashboardOpen = false;
+      currentState.isDashboardOpen = false;
     };
     
     container.appendChild(header);
