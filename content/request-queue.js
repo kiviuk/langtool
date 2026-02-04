@@ -16,7 +16,6 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
   let currentAbortController = null;
 
   async function requestCheck(text, input, isForced = false, synonymsOnly = false) {
-    console.log('[Request Queue] requestCheck called with text:', text.substring(0, 50), 'synonymsOnly:', synonymsOnly);
     const state = getState();
     
     // Abort any ongoing request
@@ -103,26 +102,24 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
         return;
       }
       
-      console.log('[Request Queue] Response received:', !!response.success);
-      
-      if (response.success && response.result) {
-        state.currentResults = response.result;
-        state.lastCheckedTextLength = text.length;
-        
-        if (state.isDashboardOpen) {
-          errorHandler?.wrapSync(() => {
-            // For synonyms-only requests, only update vocabulary section
-            if (synonymsOnly) {
-              updateVocabularySection(response.result, input);
-            } else {
-              window.AI_WRITING_ASSISTANT.dashboard.renderDashboardContent(response.result, input);
-            }
-          }, { module: 'request-queue', function: 'performRequest.renderDashboard', showToast: false })();
-        } else {
-          errorHandler?.wrapSync(() => {
-            window.AI_WRITING_ASSISTANT.notifications.showIndicator(input, response.result);
-          }, { module: 'request-queue', function: 'performRequest.showIndicator', showToast: false })();
-        }
+        if (response.success && response.result) {
+          state.currentResults = response.result;
+          state.lastCheckedTextLength = text.length;
+          
+          if (state.isDashboardOpen) {
+            errorHandler?.wrapSync(() => {
+              // For synonyms-only requests, only update vocabulary section
+              if (synonymsOnly) {
+                updateVocabularySection(response.result, input);
+              } else {
+                window.AI_WRITING_ASSISTANT.dashboard.renderDashboardContent(response.result, input);
+              }
+            }, { module: 'request-queue', function: 'performRequest.renderDashboard', showToast: false })();
+          } else {
+            errorHandler?.wrapSync(() => {
+              window.AI_WRITING_ASSISTANT.notifications.showIndicator(input, response.result);
+            }, { module: 'request-queue', function: 'performRequest.showIndicator', showToast: false })();
+          }
       } else if (response.error) {
         showError(response.error, input);
       }

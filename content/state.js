@@ -1,6 +1,8 @@
 // Shared state and constants
 // This file MUST be loaded FIRST before all other content scripts
 
+window.browser = window.chrome || window.browser;
+
 window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
 
 (function() {
@@ -98,10 +100,7 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
     get lastCheckFingerprint() { return lastCheckFingerprint; },
     set lastCheckFingerprint(val) { lastCheckFingerprint = val; },
 
-    get consumedSuggestions() { return consumedSuggestions; },
-    set consumedSuggestions(val) { consumedSuggestions = val; },
-
-    get consumedSuggestions() { return consumedSuggestions; },
+get consumedSuggestions() { return consumedSuggestions; },
     set consumedSuggestions(val) { consumedSuggestions = val; }
   };
 

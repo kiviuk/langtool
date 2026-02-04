@@ -149,47 +149,43 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
       }
     });
 
-    // ESC key handling (flash first, then dashboard)
+// ESC key handling and Shortcut Toggle
     document.addEventListener('keydown', (e) => {
+      // 1. Handle Escape
       if (e.key === 'Escape') {
         if (state.currentFlash) {
           notifications.dismissFlash(state.currentFlash);
         } else if (state.isDashboardOpen) {
           notifications.hideSuggestions();
+          state.isDashboardOpen = false;
         }
+        return;
       }
 
-      // Custom keyboard shortcut toggle
+      // 2. Handle Custom Keyboard Shortcut
       if (state.keyboardShortcut) {
-        const shortcut = state.keyboardShortcut;
-        const modifiers = shortcut.modifiers;
+        const sc = state.keyboardShortcut;
+        
+        // Simple and robust modifier matching
+        const metaMatch = sc.modifiers.includes('meta') === e.metaKey;
+        const ctrlMatch = sc.modifiers.includes('ctrl') === e.ctrlKey;
+        const shiftMatch = sc.modifiers.includes('shift') === e.shiftKey;
+        const altMatch = sc.modifiers.includes('alt') === e.altKey;
 
-        const hasAllModifiers = modifiers.every(mod => {
-          if (mod === 'meta') return e.metaKey;
-          if (mod === 'ctrl') return e.ctrlKey;
-          if (mod === 'shift') return e.shiftKey;
-          if (mod === 'alt') return e.altKey;
-          return false;
-        });
-
-        const hasOnlyRequiredModifiers = ['meta', 'ctrl', 'shift', 'alt'].every(mod => {
-          if (modifiers.includes(mod)) {
-            return true;
-          }
-          if (mod === 'meta' && !modifiers.includes('meta')) return !e.metaKey;
-          if (mod === 'ctrl' && !modifiers.includes('ctrl')) return !e.ctrlKey;
-          if (mod === 'shift' && !modifiers.includes('shift')) return !e.shiftKey;
-          if (mod === 'alt' && !modifiers.includes('alt')) return !e.altKey;
-          return true;
-        });
-
-        if (hasAllModifiers && e.key.toLowerCase() === shortcut.key) {
+        // Check key (case insensitive)
+        if (metaMatch && ctrlMatch && shiftMatch && altMatch && 
+            e.key.toLowerCase() === sc.key.toLowerCase()) {
+          
           e.preventDefault();
           e.stopPropagation();
-          toggleDashboard();
+          
+          if (window.AI_WRITING_ASSISTANT.dashboard && window.AI_WRITING_ASSISTANT.dashboard.toggle) {
+            console.log('[Shortcut] Dashboard toggle called');
+            window.AI_WRITING_ASSISTANT.dashboard.toggle();
+          }
         }
       }
-    });
+    }, true); // Using true ensures we catch the event before the website does
 
     // Dashboard dragging
     document.addEventListener('mousemove', (e) => {

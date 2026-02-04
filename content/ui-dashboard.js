@@ -23,6 +23,15 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
     const utils = getUtils();
     const pw = 500, ph = 400;
     
+    console.log('[Dashboard] positionDashboard() INPUT', {
+      inputRect: input.getBoundingClientRect(),
+      scrollX: window.scrollX,
+      scrollY: window.scrollY,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+      savedPosition: state.savedDashboardPosition
+    });
+    
     // If user has dragged dashboard to a position, keep it there
     if (state.savedDashboardPosition) {
       const v = utils.clampPosition(
@@ -34,6 +43,7 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
       popup.style.top = v.top;
       popup.style.left = v.left;
       popup.setAttribute('data-dragged', 'true');
+      console.log('[Dashboard] Using saved position', v);
       return;
     }
     
@@ -45,39 +55,21 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
     const marginX = inputRect.width * 0.1;
     const marginY = inputRect.height * 0.1;
     
-    // Check available space on left vs right
-    const spaceRight = window.innerWidth - (inputRect.right + sx);
-    const spaceLeft = inputRect.left + sx;
+    // Simple positioning: place to right of input, clamp to viewport
+    let left = inputRect.right + sx + marginX;
+    let top = inputRect.top + sy + marginY;
     
-    let left, top;
+    console.log('[Dashboard] Calculated position (before clamp)', { left, top });
     
-    if (spaceRight >= pw + marginX || spaceRight > spaceLeft) {
-      // Place dashboard on the right side
-      left = inputRect.right + sx + marginX;
-    } else {
-      // Place dashboard on the left side
+    // If would overflow right, place on left instead
+    if (left + pw > window.innerWidth - 20) {
       left = inputRect.left + sx - pw - marginX;
     }
     
-    // Virtual boundary for large inputs
-    const viewportHeight = window.innerHeight;
-    const virtualTop = Math.max(inputRect.top, 0);
-    const virtualBottom = Math.min(inputRect.bottom, viewportHeight);
-    const virtualHeight = virtualBottom - virtualTop;
-    
-    // If input is taller than viewport, center in visible portion
-    if (inputRect.height > viewportHeight) {
-      top = virtualTop + sy + (virtualHeight / 2) - (ph / 2);
-    } else {
-      // Otherwise, position near top of input
-      top = inputRect.top + sy;
-    }
-    
-    // Apply margin to top position
-    top += marginY;
-    
     // Clamp to viewport edges
     const clamped = utils.clampPosition(top, left, pw, ph);
+    
+    console.log('[Dashboard] Final clamped position', { top: clamped.top, left: clamped.left });
     
     popup.style.top = clamped.top;
     popup.style.left = clamped.left;
@@ -97,20 +89,6 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
         <span class="type-badge grammar">Fix</span>
       </div>
       ${c.explanation ? `<div class="explanation">${c.explanation}</div>` : ''}`;
-    
-    item.onmouseenter = () => {
-      document.querySelectorAll('.ai-squiggle-element').forEach(el => el.style.opacity = '0.1');
-      const text = window.AI_WRITING_ASSISTANT.utils.getInputText(input);
-      const index = text.indexOf(c.original);
-      if (index !== -1) {
-        window.AI_WRITING_ASSISTANT.notifications.showSquiggle(input, index, index + c.original.length, 'grammar highlight');
-      }
-    };
-    
-    item.onmouseleave = () => {
-      document.querySelectorAll('.highlight').forEach(el => el.remove());
-      document.querySelectorAll('.ai-squiggle-element').forEach(el => el.style.opacity = '1');
-    };
 
     item.onclick = () => window.AI_WRITING_ASSISTANT.replacement.applyCorrection(input, c.original, c.suggestion, item);
     return item;
@@ -124,20 +102,6 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
       <div class="rephrase-original-label">Rewrite selection:</div>
       <div class="rephrase-original-text">"${r.original}"</div>
       <div class="rephrase-options-container">${buttons}</div>`;
-    
-    item.onmouseenter = () => {
-      document.querySelectorAll('.ai-squiggle-element').forEach(el => el.style.opacity = '0.1');
-      const text = window.AI_WRITING_ASSISTANT.utils.getInputText(input);
-      const index = text.indexOf(r.original);
-      if (index !== -1) {
-        window.AI_WRITING_ASSISTANT.notifications.showSquiggle(input, index, index + r.original.length, 'style highlight');
-      }
-    };
-    
-    item.onmouseleave = () => {
-      document.querySelectorAll('.highlight').forEach(el => el.remove());
-      document.querySelectorAll('.ai-squiggle-element').forEach(el => el.style.opacity = '1');
-    };
 
     item.querySelectorAll('.rephrase-option-btn').forEach((btn, i) => {
       btn.onclick = (e) => {
@@ -196,11 +160,15 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
     }
   }
 
-  function displaySuggestions(result, input) {
-    const state = getState();
+function displaySuggestions(result, input) {
+    const currentState = getState();
     const utils = getUtils();
+    
+    // First hide any existing suggestions
     window.AI_WRITING_ASSISTANT.notifications.hideSuggestions();
-    state.isDashboardOpen = true;
+    
+    // Then set state - must be AFTER hideSuggestions() since it removes DOM
+    currentState.isDashboardOpen = true;
     
     // Start monitoring for word count changes
     startMonitoring(input);
@@ -240,6 +208,7 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
     header.querySelector('.ai-close-btn').onclick = (e) => {
       e.stopPropagation();
       window.AI_WRITING_ASSISTANT.notifications.hideSuggestions();
+      state.isDashboardOpen = false;
     };
     
     container.appendChild(header);
@@ -307,13 +276,19 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
   // DASHBOARD CONTENT RENDERING
   // ───────────────────────────────────────────────────────────────
 
-  function renderDashboardContent(result, input) {
+function renderDashboardContent(result, input) {
     const utils = getUtils();
     const container = document.getElementById('ai-writing-assistant-popup');
     if (!container) return;
     const wrapper = container.querySelector('.ai-main-wrapper');
+    
+    if (!result) {
+      wrapper.innerHTML = '<div class="empty-state"><p>Loading...</p></div>';
+      return;
+    }
+    
     wrapper.innerHTML = '';
-
+    
     const leftCol = document.createElement('div');
     leftCol.className = 'ai-col-left';
 
@@ -374,38 +349,57 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
     wrapper.appendChild(rightCol);
   }
 
-  function toggle() {
-    const state = getState();
+function toggle() {
+    const stateBefore = getState();
+    console.log('[Dashboard] toggle() START', { isDashboardOpen: stateBefore.isDashboardOpen, activeInput: stateBefore.activeInput?.tagName });
+    
     const notifications = window.AI_WRITING_ASSISTANT.notifications;
     const utils = window.AI_WRITING_ASSISTANT.utils;
-
-    if (state.isDashboardOpen) {
+    
+    if (stateBefore.isDashboardOpen) {
+      console.log('[Dashboard] toggle() Closing dashboard');
       notifications.hideSuggestions();
+      stateBefore.isDashboardOpen = false;
       return;
     }
 
-    let input = state.activeInput;
-
-    if (input && document.body.contains(input)) {
-      // Valid last input exists. Use it regardless of current focus.
-    } else {
-      // Fallback: Check what currently has focus
+console.log('[Dashboard] Opening dashboard');
+    
+    let input = stateBefore.activeInput;
+    
+    // Try multiple strategies to find a text input
+    if (!input || !document.body.contains(input)) {
+      // Strategy 1: Try focused element
       input = document.activeElement;
-
-      // Last Resort: If no focus or focus is invalid, just find ANY text input on page
-      if (!input || !utils.isTextInput(input)) {
-        input = document.querySelector('textarea, [contenteditable="true"]');
+      if (input && utils.isTextInput(input)) {
+        console.log('[Dashboard] Using focused element:', input.tagName);
       }
     }
-
-    if (!input) {
-      console.log('[Dashboard] Toggle: No input found.');
-      notifications.showErrorToast('Please click inside a text box first.');
+    
+    if (!input || !utils.isTextInput(input)) {
+      // Strategy 2: Find first text area
+      input = document.querySelector('textarea');
+      if (input) {
+        console.log('[Dashboard] Using first textarea');
+      }
+    }
+    
+    if (!input || !utils.isTextInput(input)) {
+      // Strategy 3: Find first contenteditable
+      input = document.querySelector('[contenteditable="true"]');
+      if (input) {
+        console.log('[Dashboard] Using first contenteditable');
+      }
+    }
+    
+    if (!input || !utils.isTextInput(input)) {
+      console.log('[Dashboard] No valid text input found on page');
+      notifications.showErrorToast('No text input found on this page. Please click in a text field first.');
       return;
     }
 
-    state.activeInput = input;
-
+    stateBefore.activeInput = input;
+    
     // Check for selected text
     const selection = window.getSelection();
     const selectedText = selection.toString().trim();
@@ -413,35 +407,31 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
     let text = utils.getInputText(input);
     
     if (selectedText.length > 0 && text.includes(selectedText)) {
-      // User has selected text - use it for the check
       text = selectedText;
     }
-
-    if (text.length < state.MIN_LENGTH) {
-      notifications.showErrorToast('Please type at least ' + state.MIN_LENGTH + ' characters first.');
-      return;
-    }
-
-    const results = state.currentResults;
-    if (results) {
-      displaySuggestions(results, input);
-    } else {
-      displaySuggestions(null, input);
-      window.AI_WRITING_ASSISTANT.requestQueue.requestCheck(text, input, true);
-    }
+    
+    stateBefore.isDashboardOpen = true;
+    
+    // Simply open dashboard and request fresh check
+    // Don't try to be smart about caching - it was causing issues
+    displaySuggestions(null, input);
+    window.AI_WRITING_ASSISTANT.requestQueue.requestCheck(text, input, true);
   }
 
   // ───────────────────────────────────────────────────────────────
   // EXPORTS
   // ───────────────────────────────────────────────────────────────
 
-  window.AI_WRITING_ASSISTANT.dashboard = {
+  window.AI_WRITING_ASSISTANT.dashboard = window.AI_WRITING_ASSISTANT.dashboard || {};
+
+  Object.assign(window.AI_WRITING_ASSISTANT.dashboard, {
     displaySuggestions,
     renderDashboardContent,
     positionDashboard,
     createCorrectionItem,
     createRephraseItem,
     toggle
-  };
+  });
 
+  console.log('[Dashboard] ui-dashboard.js loaded, exported methods:', Object.keys(window.AI_WRITING_ASSISTANT.dashboard));
 })();

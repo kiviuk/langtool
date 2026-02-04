@@ -59,11 +59,19 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
       ${options.action ? `<button class="ai-error-toast-action">${options.action}</button>` : ''}
     `;
     
-    const inputRect = input.getBoundingClientRect();
     const toastWidth = 320;
     
-    let top = inputRect.bottom + window.scrollY + 10;
-    let left = inputRect.left + window.scrollX + (inputRect.width / 2) - (toastWidth / 2);
+    let top, left;
+    
+    if (input && typeof input.getBoundingClientRect === 'function') {
+      const inputRect = input.getBoundingClientRect();
+      top = inputRect.bottom + window.scrollY + 10;
+      left = inputRect.left + window.scrollX + (inputRect.width / 2) - (toastWidth / 2);
+    } else {
+      // Default center position if no input provided
+      top = window.scrollY + 100;
+      left = window.innerWidth / 2 - (toastWidth / 2);
+    }
     
     if (left < 10) left = 10;
     if (left + toastWidth > window.innerWidth - 10) {
@@ -208,26 +216,24 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
   }
 
   // ───────────────────────────────────────────────────────────────
-  // STATUS INDICATOR - REMOVED (dashboard-only UX)
+  // STATUS INDICATOR
   // ───────────────────────────────────────────────────────────────
 
   function showIndicator(input, result) {
     // Do nothing - dashboard will show suggestions when opened
   }
 
-  // Squiggle functions REMOVED (dashboard-only UX)
-
   function hideIndicator() {
     // Nothing to hide (dashboard-only UX)
   }
 
-  // Squiggle interaction layer REMOVED (dashboard-only UX)
-
   function hideSuggestions() {
-    const state = getState();
+    console.log('[Notifications] hideSuggestions() called');
     const el = document.getElementById('ai-writing-assistant-popup');
-    if (el) el.remove();
-    state.isDashboardOpen = false;
+    if (el) {
+      console.log('[Notifications] Removing popup element');
+      el.remove();
+    }
     hideIndicator();
   }
 

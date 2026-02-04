@@ -10,9 +10,8 @@
   border: 1px solid rgba(0,0,0,0.1);
   display: none;
   flex-direction: column;
-  overflow: hidden;
-  font-family: -apple-system, sans-serif;
   pointer-events: auto;
+  font-family: -apple-system, sans-serif;
 }
 
 .ai-writing-suggestions.show {
