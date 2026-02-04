@@ -94,49 +94,59 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
       attributeFilter: ['contenteditable']
     });
 
-    // Handle window resize to reposition squiggles/badge
+    // Handle window resize to reposition dashboard (when open)
     window.addEventListener('resize', () => {
       const state = getState();
-      if (state.activeInput && state.currentResults) {
-        window.AI_WRITING_ASSISTANT.notifications.showIndicator(state.activeInput, state.currentResults);
+      if (state.isDashboardOpen && state.activeInput) {
+        // Dashboard will reposition itself when resized
       }
     });
 
-    // Selection-based checking
-    document.addEventListener('mouseup', (e) => {
-      if (e.target.closest('#ai-writing-assistant-popup')) return;
-      setTimeout(() => {
-        const selection = window.getSelection();
-        const selectedText = selection.toString().trim();
-        console.log('[AI Writing Assistant] Selection detected:', selectedText);
-        if (selectedText.length > 2) {
-          let targetInput = e.target;
-          
-          if (!utils.isTextInput(targetInput)) {
-            if (selection.anchorNode) {
-              let node = selection.anchorNode.nodeType === Node.TEXT_NODE 
-                ? selection.anchorNode.parentElement 
-                : selection.anchorNode;
-              
-              while (node && !utils.isTextInput(node)) {
-                node = node.parentElement;
-              }
-              
-              if (node && utils.isTextInput(node)) {
-                targetInput = node;
-              }
+    // Selection-based checking - REMOVED (keyboard shortcut only)
+
+    // Double-click handler for synonyms refresh (only when dashboard is open)
+    document.addEventListener('dblclick', (e) => {
+      const state = getState();
+      const utils = getUtils();
+      
+      if (!state.isDashboardOpen) {
+        // Dashboard is closed - do nothing on double-click
+        return;
+      }
+      
+      // Dashboard is open - handle double-click for synonyms refresh
+      const selection = window.getSelection();
+      const selectedText = selection.toString().trim();
+      
+      if (selectedText.length > 0) {
+        // Check if selection is within a text input
+        let targetInput = e.target;
+        
+        if (!utils.isTextInput(targetInput)) {
+          if (selection.anchorNode) {
+            let node = selection.anchorNode.nodeType === Node.TEXT_NODE 
+              ? selection.anchorNode.parentElement 
+              : selection.anchorNode;
+            
+            while (node && !utils.isTextInput(node)) {
+              node = node.parentElement;
+            }
+            
+            if (node && utils.isTextInput(node)) {
+              targetInput = node;
             }
           }
-          
-          if (utils.isTextInput(targetInput)) {
-            console.log('[AI Writing Assistant] Valid input found, triggering check');
-            state.activeInput = targetInput;
-            requestQueue.requestCheck(selectedText, targetInput, true);
-          } else {
-            console.log('[AI Writing Assistant] Not a text input, ignoring selection');
+        }
+        
+        if (utils.isTextInput(targetInput) && targetInput === state.activeInput) {
+          // Only refresh synonyms for the current text
+          const currentText = utils.getInputText(targetInput);
+          if (currentText.includes(selectedText)) {
+            console.log('[AI Writing Assistant] Double-click detected, refreshing synonyms only');
+            window.AI_WRITING_ASSISTANT.requestQueue.requestCheck(selectedText, targetInput, true, true);
           }
         }
-      }, 50);
+      }
     });
 
     // ESC key handling (flash first, then dashboard)
@@ -213,22 +223,9 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
   }
 
   function toggleDashboard() {
-    const state = getState();
     const dashboard = getUiDashboard();
-    const notifications = getNotifications();
-
-    if (state.isDashboardOpen) {
-      notifications.hideSuggestions();
-    } else {
-      if (dashboard.toggle) {
-        dashboard.toggle();
-      } else {
-        console.log('[AI Writing Assistant] Toggle dashboard...');
-        const popup = document.getElementById('ai-writing-assistant-popup');
-        if (popup) {
-          notifications.hideSuggestions();
-        }
-      }
+    if (dashboard.toggle) {
+      dashboard.toggle();
     }
   }
 

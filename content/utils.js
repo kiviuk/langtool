@@ -204,6 +204,21 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
   }
 
   // ───────────────────────────────────────────────────────────────
+  // TEXT UTILITIES
+  // ───────────────────────────────────────────────────────────────
+
+  function countWords(text) {
+    return text.split(/\s+/).filter(w => w.length > 2).length;
+  }
+
+  function getTextFingerprint(text) {
+    // Simple fingerprint: length + first 50 chars + last 50 chars
+    const start = text.slice(0, 50);
+    const end = text.slice(-50);
+    return `${text.length}:${start}:${end}`;
+  }
+
+  // ───────────────────────────────────────────────────────────────
   // EXPORTS (via global namespace)
   // ───────────────────────────────────────────────────────────────
 
@@ -214,7 +229,9 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
     getCursorCoords,
     getRangeCoords,
     getCaretCoordinates,
-    createSection
+    createSection,
+    countWords,
+    getTextFingerprint
   };
 
 })();

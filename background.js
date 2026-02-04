@@ -1,4 +1,3 @@
-// Background script - handles API calls to OpenRouter
 const OPENROUTER_API_URL = 'https://openrouter.ai/api/v1/chat/completions';
 
 const recentChecks = new Map();
@@ -24,6 +23,7 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
 async function checkTextWithAI(text, context = {}) {
   const cacheKey = text.trim().toLowerCase();
+  const synonymsOnly = context.synonymsOnly || false;
   
   if (!context.force) {
     const cached = recentChecks.get(cacheKey);
@@ -47,7 +47,7 @@ async function checkTextWithAI(text, context = {}) {
   let lastError;
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     try {
-      const result = await performAPIRequest(text, model, temperature, apiKey);
+      const result = await performAPIRequest(text, model, temperature, apiKey, synonymsOnly);
       recentChecks.set(cacheKey, { result, timestamp: Date.now() });
       return result;
     } catch (error) {
@@ -70,33 +70,55 @@ function isRetryableError(error) {
          message.includes('rate');
 }
 
-async function performAPIRequest(text, model, temperature, apiKey) {
+async function performAPIRequest(text, model, temperature, apiKey, synonymsOnly = false) {
 
-  const systemPrompt = `You are a professional writing coach. Analyze text and return ONLY valid JSON.
+  let systemPrompt, userPrompt;
+  
+  if (synonymsOnly) {
+    // Synonyms-only mode: only request vocabulary suggestions
+    systemPrompt = `You are a professional writing coach. Return ONLY valid JSON with synonyms.
+    
+    CRITICAL RULES:
+    1. Provide 3-5 relevant synonyms for the given word or phrase.
+    2. Include an appropriate emoji in the "symbol" field.
+    3. "synonym" field: plain text only, no emojis.
+    4. Format:
+    {
+      "vocabulary": [
+        {"word": "...", "synonym": "plain text only", "symbol": "Emoji Here", "context": "explain usage"},
+        {"word": "...", "synonym": "plain text only", "symbol": "Emoji Here", "context": "explain usage"}
+      ]
+    }`;
+    
+    userPrompt = `Provide 3-5 synonyms for: """${text}"""\nReturn JSON with vocabulary array only.`;
+  } else {
+    // Full review mode
+    systemPrompt = `You are a professional writing coach. Analyze text and return ONLY valid JSON.
 
-  CRITICAL RULES:
-  1. If the text is in a foreign language (not English), automatically translate it to English.
-  2. The "corrections" array should contain grammar/spelling fixes.
-  3. The "rephrasing" array should ONLY suggest alternatives for text that is genuinely awkward, unclear, or unnatural.
-  4. DO NOT suggest rephrasing for text that is already clear and natural, even if alternatives exist.
-  5. "helps to engage", "it is also", "in order to" etc. are perfectly fine - do NOT flag these.
-  6. Only flag truly awkward phrasing like: "the reason why is because", "due to the fact that", or sentences that don't flow.
-  7. "suggestion" and "synonym" fields: plain text only, no emojis.
-  8. Put emojis ONLY in the "symbol" field for vocabulary items.
-  9. Format:
-  {
-    "corrections": [{"original": "...", "suggestion": "plain text only", "explanation": "...", "type": "..."}],
-    "rephrasing": [{"original": "...", "alternatives": ["...", "..."]}],
-    "vocabulary": [{"word": "...", "synonym": "plain text only", "symbol": "Emoji Here", "context": "..."}]
+    CRITICAL RULES:
+    1. If the text is in a foreign language (not English), automatically translate it to English.
+    2. The "corrections" array should contain grammar/spelling fixes.
+    3. The "rephrasing" array should ONLY suggest alternatives for text that is genuinely awkward, unclear, or unnatural.
+    4. DO NOT suggest rephrasing for text that is already clear and natural, even if alternatives exist.
+    5. "helps to engage", "it is also", "in order to" etc. are perfectly fine - do NOT flag these.
+    6. Only flag truly awkward phrasing like: "the reason why is because", "due to the fact that", or sentences that don't flow.
+    7. "suggestion" and "synonym" fields: plain text only, no emojis.
+    8. Put emojis ONLY in the "symbol" field for vocabulary items.
+    9. Format:
+    {
+      "corrections": [{"original": "...", "suggestion": "plain text only", "explanation": "...", "type": "..."}],
+      "rephrasing": [{"original": "...", "alternatives": ["...", "..."]}],
+      "vocabulary": [{"word": "...", "synonym": "plain text only", "symbol": "Emoji Here", "context": "..."}]
+    }
+    10. If text is a SINGLE WORD, focus on the "vocabulary" array with 3-5 synonyms as separate items.
+    11. If text is perfect and has no issues, return: { "rephrasing": [{"original": "perfect", "alternatives": ["This sentence is already clear and well-written!"]}] }
+    12. Only return the "perfect" message when truly nothing can be improved.`;
+
+    const isSingleWord = text.trim().split(/\s+/).length === 1;
+    userPrompt = isSingleWord 
+      ? `Provide 3-5 synonyms for this word: """${text}"""\nReturn JSON with vocabulary array only.`
+      : `Review this text: """${text}"""\nRespond with JSON only.`;
   }
-  10. If text is a SINGLE WORD, focus on the "vocabulary" array with 3-5 synonyms as separate items.
-  11. If text is perfect and has no issues, return: { "rephrasing": [{"original": "perfect", "alternatives": ["This sentence is already clear and well-written!"]}] }
-  12. Only return the "perfect" message when truly nothing can be improved.`;
-
-  const isSingleWord = text.trim().split(/\s+/).length === 1;
-  const userPrompt = isSingleWord 
-    ? `Provide 3-5 synonyms for this word: """${text}"""\nReturn JSON with vocabulary array only.`
-    : `Review this text: """${text}"""\nRespond with JSON only.`;
 
   try {
     const response = await fetch(OPENROUTER_API_URL, {

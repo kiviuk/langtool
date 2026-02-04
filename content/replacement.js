@@ -25,16 +25,24 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
       const clean = suggestion.replace(/([\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD00-\uDFFF])/g, '').trim();
       const cleanOriginal = original.trim();
 
+      // Get text fingerprint to prevent false "text changed" errors
+      const currentFingerprint = utils.getTextFingerprint(text);
+      const lastFingerprint = window.AI_WRITING_ASSISTANT.state.lastCheckFingerprint;
+      
       // Check if original text still exists
       if (!text.includes(cleanOriginal)) {
-        notifications.showErrorToast(
-          'Text was changed. Suggestion no longer applies.',
-          input,
-          {
-            action: 'Refresh',
-            onClick: () => window.AI_WRITING_ASSISTANT.requestQueue.requestCheck(utils.getInputText(input), input, true)
-          }
-        );
+        // Only show error if text hasn't changed significantly since last check
+        if (!lastFingerprint || currentFingerprint === lastFingerprint || 
+            utils.getTextFingerprint(text.replace(cleanOriginal, '')).length < 20) {
+          notifications.showErrorToast(
+            'Text was changed. Suggestion no longer applies.',
+            input,
+            {
+              action: 'Refresh',
+              onClick: () => window.AI_WRITING_ASSISTANT.requestQueue.requestCheck(utils.getInputText(input), input, true)
+            }
+          );
+        }
         el.classList.add('removing');
         setTimeout(() => el.remove(), 200);
         return { replaced: false };
@@ -125,6 +133,10 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
       if (replaced) {
         input.dispatchEvent(new Event('input', { bubbles: true }));
         notifications.showReplacementFlash(input, clean, cleanOriginal);
+        
+        // Track consumed suggestion
+        const suggestionKey = `${cleanOriginal}->${clean}`;
+        window.AI_WRITING_ASSISTANT.state.consumedSuggestions.add(suggestionKey);
       }
 
       return { replaced };

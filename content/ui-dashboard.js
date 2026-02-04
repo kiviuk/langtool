@@ -22,6 +22,8 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
     const state = getState();
     const utils = getUtils();
     const pw = 500, ph = 400;
+    
+    // If user has dragged dashboard to a position, keep it there
     if (state.savedDashboardPosition) {
       const v = utils.clampPosition(
         parseInt(state.savedDashboardPosition.top),
@@ -35,20 +37,50 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
       return;
     }
     
-    const coords = utils.getCursorCoords(input);
+    const inputRect = input.getBoundingClientRect();
     const sx = window.scrollX || document.documentElement.scrollLeft;
     const sy = window.scrollY || document.documentElement.scrollTop;
-    let left = coords.x + sx - (pw / 2);
-    let top = coords.y + sy + coords.height + 15;
     
-    if (left < 10) left = 10;
-    if (left + pw > window.innerWidth - 10) left = window.innerWidth - pw - 10;
-    if (window.innerHeight - (coords.y - window.scrollY) < ph + 50) {
-      top = coords.y + sy - ph - 30;
+    // Calculate margin (10% of input size)
+    const marginX = inputRect.width * 0.1;
+    const marginY = inputRect.height * 0.1;
+    
+    // Check available space on left vs right
+    const spaceRight = window.innerWidth - (inputRect.right + sx);
+    const spaceLeft = inputRect.left + sx;
+    
+    let left, top;
+    
+    if (spaceRight >= pw + marginX || spaceRight > spaceLeft) {
+      // Place dashboard on the right side
+      left = inputRect.right + sx + marginX;
+    } else {
+      // Place dashboard on the left side
+      left = inputRect.left + sx - pw - marginX;
     }
     
-    popup.style.top = top + 'px';
-    popup.style.left = left + 'px';
+    // Virtual boundary for large inputs
+    const viewportHeight = window.innerHeight;
+    const virtualTop = Math.max(inputRect.top, 0);
+    const virtualBottom = Math.min(inputRect.bottom, viewportHeight);
+    const virtualHeight = virtualBottom - virtualTop;
+    
+    // If input is taller than viewport, center in visible portion
+    if (inputRect.height > viewportHeight) {
+      top = virtualTop + sy + (virtualHeight / 2) - (ph / 2);
+    } else {
+      // Otherwise, position near top of input
+      top = inputRect.top + sy;
+    }
+    
+    // Apply margin to top position
+    top += marginY;
+    
+    // Clamp to viewport edges
+    const clamped = utils.clampPosition(top, left, pw, ph);
+    
+    popup.style.top = clamped.top;
+    popup.style.left = clamped.left;
   }
 
   // ───────────────────────────────────────────────────────────────
@@ -120,11 +152,58 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
   // DASHBOARD DISPLAY
   // ───────────────────────────────────────────────────────────────
 
+  let monitoringInterval = null;
+
+  function startMonitoring(input) {
+    const state = getState();
+    const utils = window.AI_WRITING_ASSISTANT.utils;
+    const requestQueue = window.AI_WRITING_ASSISTANT.requestQueue;
+    
+    if (monitoringInterval) {
+      clearInterval(monitoringInterval);
+    }
+    
+    // Initial word count and fingerprint
+    const initialText = utils.getInputText(input);
+    state.lastWordCount = utils.countWords(initialText);
+    state.lastCheckFingerprint = utils.getTextFingerprint(initialText);
+    
+    monitoringInterval = setInterval(() => {
+      if (!state.isDashboardOpen || !state.activeInput) {
+        clearInterval(monitoringInterval);
+        monitoringInterval = null;
+        return;
+      }
+      
+      const currentText = utils.getInputText(state.activeInput);
+      const currentWordCount = utils.countWords(currentText);
+      const currentFingerprint = utils.getTextFingerprint(currentText);
+      
+      // Check if 5+ new words added
+      if (currentWordCount >= state.lastWordCount + 5) {
+        // Update word count and request new suggestions
+        state.lastWordCount = currentWordCount;
+        state.lastCheckFingerprint = currentFingerprint;
+        requestQueue.requestCheck(currentText, state.activeInput, true);
+      }
+    }, 1000); // Check every second
+  }
+
+  function stopMonitoring() {
+    if (monitoringInterval) {
+      clearInterval(monitoringInterval);
+      monitoringInterval = null;
+    }
+  }
+
   function displaySuggestions(result, input) {
     const state = getState();
     const utils = getUtils();
     window.AI_WRITING_ASSISTANT.notifications.hideSuggestions();
     state.isDashboardOpen = true;
+    
+    // Start monitoring for word count changes
+    startMonitoring(input);
     
     const container = document.createElement('div');
     container.className = 'ai-writing-suggestions show';
@@ -327,7 +406,17 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
 
     state.activeInput = input;
 
-    const text = utils.getInputText(input);
+    // Check for selected text
+    const selection = window.getSelection();
+    const selectedText = selection.toString().trim();
+    
+    let text = utils.getInputText(input);
+    
+    if (selectedText.length > 0 && text.includes(selectedText)) {
+      // User has selected text - use it for the check
+      text = selectedText;
+    }
+
     if (text.length < state.MIN_LENGTH) {
       notifications.showErrorToast('Please type at least ' + state.MIN_LENGTH + ' characters first.');
       return;

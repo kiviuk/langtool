@@ -137,17 +137,11 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
     
     const text = utils.getInputText(input);
     if (state.isDashboardOpen) {
-      const delta = Math.abs(text.length - state.lastCheckedTextLength);
-      if (delta > state.REFRESH_THRESHOLD) {
-        window.AI_WRITING_ASSISTANT.requestQueue.requestCheck(text, input);
-      }
-      return;
+    // When dashboard is open, we monitor for 5+ word changes
+    // Refresh logic is handled by dashboard monitoring
     }
-    if (text.length < state.MIN_LENGTH) {
-      window.AI_WRITING_ASSISTANT.notifications.hideIndicator();
-      return;
-    }
-    window.AI_WRITING_ASSISTANT.requestQueue.requestCheck(text, input);
+    // Don't auto-check when typing - only when dashboard is open
+    // Keep text available for when shortcut is pressed
   }
 
   // ───────────────────────────────────────────────────────────────

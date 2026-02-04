@@ -13,10 +13,19 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
   // REQUEST QUEUE MANAGEMENT
   // ───────────────────────────────────────────────────────────────
 
-  async function requestCheck(text, input, isForced = false) {
-    console.log('[Request Queue] requestCheck called with text:', text.substring(0, 50));
+  let currentAbortController = null;
+
+  async function requestCheck(text, input, isForced = false, synonymsOnly = false) {
+    console.log('[Request Queue] requestCheck called with text:', text.substring(0, 50), 'synonymsOnly:', synonymsOnly);
     const state = getState();
-    state.requestQueue.push({ text, input, isForced });
+    
+    // Abort any ongoing request
+    if (currentAbortController) {
+      currentAbortController.abort('New request started');
+      currentAbortController = null;
+    }
+    
+    state.requestQueue.push({ text, input, isForced, synonymsOnly });
     
     while (state.requestQueue.length > 1) {
       state.requestQueue.shift();
@@ -31,14 +40,14 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
     state.isProcessingQueue = true;
     
     while (state.requestQueue.length > 0) {
-      const { text, input, isForced } = state.requestQueue.shift();
-      await performRequest(text, input, isForced);
+      const { text, input, isForced, synonymsOnly } = state.requestQueue.shift();
+      await performRequest(text, input, isForced, synonymsOnly);
     }
     
     state.isProcessingQueue = false;
   }
 
-  async function performRequest(text, input, isForced = false) {
+  async function performRequest(text, input, isForced = false, synonymsOnly = false) {
     const state = getState();
     const errorHandler = getErrorHandler();
     
@@ -76,12 +85,23 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
     }
 
     try {
-      console.log('[Request Queue] Sending message CHECK_TEXT for text length:', text.length);
+      console.log('[Request Queue] Sending message CHECK_TEXT for text length:', text.length, 'synonymsOnly:', synonymsOnly);
+      
+      // Create new AbortController for this request
+      currentAbortController = new AbortController();
+      const signal = currentAbortController.signal;
+      
       const response = await browser.runtime.sendMessage({
         type: 'CHECK_TEXT',
         text: text,
-        context: { paragraph: text, force: isForced }
+        context: { paragraph: text, force: isForced, synonymsOnly }
       });
+      
+      // Check if request was aborted
+      if (signal.aborted) {
+        console.log('[Request Queue] Request was aborted');
+        return;
+      }
       
       console.log('[Request Queue] Response received:', !!response.success);
       
@@ -91,7 +111,12 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
         
         if (state.isDashboardOpen) {
           errorHandler?.wrapSync(() => {
-            window.AI_WRITING_ASSISTANT.dashboard.renderDashboardContent(response.result, input);
+            // For synonyms-only requests, only update vocabulary section
+            if (synonymsOnly) {
+              updateVocabularySection(response.result, input);
+            } else {
+              window.AI_WRITING_ASSISTANT.dashboard.renderDashboardContent(response.result, input);
+            }
           }, { module: 'request-queue', function: 'performRequest.renderDashboard', showToast: false })();
         } else {
           errorHandler?.wrapSync(() => {
@@ -102,12 +127,19 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
         showError(response.error, input);
       }
     } catch (error) {
+      // Don't show error for aborted requests
+      if (error.name === 'AbortError' || error.message?.includes('aborted')) {
+        console.log('[Request Queue] Request aborted normally');
+        return;
+      }
+      
       errorHandler?.logAndNotify(error, {
         module: 'request-queue',
         function: 'performRequest',
         inputType: input?.tagName,
         textLength: text?.length,
-        isForced
+        isForced,
+        synonymsOnly
       }, true);
       showError(error.message || 'Connection error', input);
     } finally {
@@ -118,6 +150,30 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
         if (wrapper) wrapper.classList.remove('ai-loading-state');
         if (rb) rb.innerHTML = '🔄';
       }
+      currentAbortController = null;
+    }
+  }
+
+  function updateVocabularySection(result, input) {
+    const container = document.getElementById('ai-writing-assistant-popup');
+    if (!container) return;
+    
+    const rightCol = container.querySelector('.ai-col-right');
+    if (!rightCol) return;
+    
+    // Update only the vocabulary section
+    rightCol.innerHTML = '<div class="section-title">Vocabulary</div>';
+    
+    if (result.vocabulary?.length > 0) {
+      result.vocabulary.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'vocab-card';
+        card.innerHTML = `<div class="vocab-symbol">${item.symbol || '📖'}</div><div class="vocab-info"><div class="vocab-original">${item.word}</div><div class="vocab-synonym"><strong>${item.synonym}</strong></div>${item.context ? `<div class="vocab-context">${item.context}</div>` : ''}</div>`;
+        card.onclick = () => window.AI_WRITING_ASSISTANT.replacement.applyCorrection(input, item.word, item.synonym, card, 'vocabulary');
+        rightCol.appendChild(card);
+      });
+    } else {
+      rightCol.innerHTML += '<div class="empty-state">No synonyms.</div>';
     }
   }
 
@@ -154,7 +210,8 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
     requestCheck,
     processQueue,
     performRequest,
-    showError
+    showError,
+    getCurrentAbortController: () => currentAbortController
   };
 
 })();

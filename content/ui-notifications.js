@@ -208,202 +208,20 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
   }
 
   // ───────────────────────────────────────────────────────────────
-  // STATUS INDICATOR
+  // STATUS INDICATOR - REMOVED (dashboard-only UX)
   // ───────────────────────────────────────────────────────────────
 
   function showIndicator(input, result) {
-    const state = getState();
-    const utils = getUtils();
-    
-    // Safety check - if input is no longer in DOM, stop
-    if (!input || !input.parentNode) {
-      hideIndicator();
-      return;
-    }
-    
-    hideIndicator();
-    
-    // Clear old squiggles
-    hideSquiggles();
-    
-    const total = (result.corrections?.length || 0) + 
-                  (result.rephrasing?.length || 0) + 
-                  (result.vocabulary?.length || 0);
-    if (total === 0) return;
-    
-    // Draw squiggles for each category with prioritized colors
-    // 1. Red Squiggles (Corrections)
-    const drawnRanges = [];
-    
-    if (result.corrections) {
-      result.corrections.forEach(c => {
-        const text = utils.getInputText(input);
-        const index = text.indexOf(c.original);
-        if (index !== -1) {
-          showSquiggle(input, index, index + c.original.length, 'grammar');
-          drawnRanges.push({ start: index, end: index + c.original.length });
-        }
-      });
-    }
-
-    // 2. Yellow Squiggles (Vocabulary/Clarity)
-    if (result.vocabulary) {
-      result.vocabulary.forEach(v => {
-        const text = utils.getInputText(input);
-        const index = text.indexOf(v.original);
-        if (index !== -1) {
-          // Check for overlap with already drawn (higher priority) squiggles
-          const hasOverlap = drawnRanges.some(r => index < r.end && index + v.original.length > r.start);
-          if (!hasOverlap) {
-            showSquiggle(input, index, index + v.original.length, 'clarity');
-            drawnRanges.push({ start: index, end: index + v.original.length });
-          }
-        }
-      });
-    }
-
-    // 3. Green Squiggles (Rephrasing/Style)
-    if (result.rephrasing) {
-      result.rephrasing.forEach(r => {
-        const text = utils.getInputText(input);
-        const index = text.indexOf(r.original);
-        if (index !== -1) {
-          const hasOverlap = drawnRanges.some(range => index < range.end && index + r.original.length > range.start);
-          if (!hasOverlap) {
-            showSquiggle(input, index, index + r.original.length, 'style');
-          }
-        }
-      });
-    }
-
-    // Interaction Layer for Squiggles
-    createSquiggleInteractionLayer(input, result);
-    // Sync squiggles on scroll
-    const syncHandler = () => {
-      if (input && input.parentNode && state.activeInput === input && state.currentResults === result) {
-        hideSquiggles();
-        hideIndicator();
-        showIndicator(input, result);
-      }
-    };
-    
-    // Store scroll handler for cleanup
-    state.scrollHandler = syncHandler;
-    input.addEventListener('scroll', syncHandler);
+    // Do nothing - dashboard will show suggestions when opened
   }
 
-  function showSquiggle(input, start, end, type) {
-    const utils = getUtils();
-    const rects = utils.getRangeCoords(input, start, end);
-    const sx = window.scrollX || document.documentElement.scrollLeft;
-    const sy = window.scrollY || document.documentElement.scrollTop;
-    
-    // Colors: Red (#ef4444), Yellow (#f59e0b), Green (#22c55e)
-    let strokeColor = '%23ef4444'; // Red
-    if (type === 'clarity') strokeColor = '%23f59e0b'; // Yellow
-    if (type === 'style') strokeColor = '%2322c55e'; // Green
-
-    rects.forEach(rect => {
-      const squiggle = document.createElement('div');
-      squiggle.className = 'ai-squiggle-element ' + type;
-      squiggle.style.cssText = `
-        position: absolute;
-        top: ${rect.y + sy + rect.height - 1}px;
-        left: ${rect.x + sx}px;
-        width: ${rect.width}px;
-        height: 6px;
-        pointer-events: none;
-        z-index: 2147483647;
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='3' viewBox='0 0 6 3'%3E%3Cpath d='M0 2.5c.75 0 1.5-.5 1.5-1.5s.75-1 1.5-1 1.5.5 1.5 1.5.75 1.5 1.5 1.5' fill='none' stroke='${strokeColor}' stroke-width='1'/%3E%3C/svg%3E");
-        background-repeat: repeat-x;
-        background-position: bottom;
-        transition: opacity 0.2s;
-        visibility: visible !important;
-        display: block !important;
-      `;
-      if (type.includes('highlight')) {
-        squiggle.style.height = '8px';
-        squiggle.style.borderBottom = '2px solid rgba(255,255,255,0.5)';
-        squiggle.style.boxShadow = '0 1px 3px rgba(0,0,0,0.2)';
-      }
-      document.body.appendChild(squiggle);
-    });
-  }
-
-  function hideSquiggles() {
-    document.querySelectorAll('.ai-squiggle-element').forEach(el => el.remove());
-  }
+  // Squiggle functions REMOVED (dashboard-only UX)
 
   function hideIndicator() {
-    hideSquiggles();
-    const layer = document.getElementById('ai-squiggle-interaction-layer');
-    if (layer) layer.remove();
-    
-    // Remove scroll listener
-    const state = getState();
-    if (state.activeInput && state.scrollHandler) {
-      state.activeInput.removeEventListener('scroll', state.scrollHandler);
-      state.scrollHandler = null;
-    }
-    
-    // Fallback: forcefully remove old indicator if it exists due to cache issues
-    const oldIndicator = document.getElementById('ai-indicator');
-    if (oldIndicator) {
-      console.warn('[AI Notifications] Found and removed legacy indicator (cache issue detected)');
-      oldIndicator.remove();
-    }
+    // Nothing to hide (dashboard-only UX)
   }
 
-  function createSquiggleInteractionLayer(input, result) {
-    const layer = document.createElement('div');
-    layer.id = 'ai-squiggle-interaction-layer';
-    const inputRect = input.getBoundingClientRect();
-    const sx = window.scrollX || document.documentElement.scrollLeft;
-    const sy = window.scrollY || document.documentElement.scrollTop;
-    
-    layer.style.cssText = `
-      position: absolute;
-      top: ${inputRect.top + sy}px;
-      left: ${inputRect.left + sx}px;
-      width: ${inputRect.width}px;
-      height: ${inputRect.height}px;
-      pointer-events: none;
-      z-index: 2147483646;
-    `;
-
-    const allSuggestions = [
-      ...(result.corrections || []).map(c => ({ ...c, type: 'grammar' })),
-      ...(result.vocabulary || []).map(v => ({ ...v, type: 'clarity' })),
-      ...(result.rephrasing || []).map(r => ({ ...r, type: 'style' }))
-    ];
-
-    allSuggestions.forEach(s => {
-      const text = getUtils().getInputText(input);
-      const index = text.indexOf(s.original);
-      if (index !== -1) {
-        const rects = getUtils().getRangeCoords(input, index, index + s.original.length);
-        rects.forEach(rect => {
-          const hotzone = document.createElement('div');
-          hotzone.style.cssText = `
-            position: absolute;
-            top: ${rect.y - inputRect.top}px;
-            left: ${rect.x - inputRect.left}px;
-            width: ${rect.width}px;
-            height: ${rect.height}px;
-            pointer-events: auto;
-            cursor: pointer;
-          `;
-          hotzone.onclick = (e) => {
-            e.stopPropagation();
-            window.AI_WRITING_ASSISTANT.dashboard.displaySuggestions(result, input);
-          };
-          layer.appendChild(hotzone);
-        });
-      }
-    });
-
-    document.body.appendChild(layer);
-  }
+  // Squiggle interaction layer REMOVED (dashboard-only UX)
 
   function hideSuggestions() {
     const state = getState();
@@ -423,7 +241,6 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
     showErrorToast,
     showReplacementFlash,
     showIndicator,
-    hideSquiggles,
     hideIndicator,
     hideSuggestions
   };

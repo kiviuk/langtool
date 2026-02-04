@@ -16,7 +16,7 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
   const debounceTimers = new WeakMap();
   const requestQueue = [];
 
-  let isDashboardOpen = false;
+   let isDashboardOpen = false;
   let currentResults = null;
   let activeInput = null;
   let isChecking = false;
@@ -30,7 +30,9 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
   let isProcessingQueue = false;
    let debug = false;
   let keyboardShortcut = null;
-  let scrollHandler = null;
+  let lastWordCount = 0;
+  let lastCheckFingerprint = null;
+  let consumedSuggestions = new Set();
 
   // Export to global namespace
   window.AI_WRITING_ASSISTANT.state = {
@@ -90,8 +92,17 @@ window.AI_WRITING_ASSISTANT = window.AI_WRITING_ASSISTANT || {};
     get keyboardShortcut() { return keyboardShortcut; },
     set keyboardShortcut(val) { keyboardShortcut = val; },
 
-    get scrollHandler() { return scrollHandler; },
-    set scrollHandler(val) { scrollHandler = val; }
+    get lastWordCount() { return lastWordCount; },
+    set lastWordCount(val) { lastWordCount = val; },
+
+    get lastCheckFingerprint() { return lastCheckFingerprint; },
+    set lastCheckFingerprint(val) { lastCheckFingerprint = val; },
+
+    get consumedSuggestions() { return consumedSuggestions; },
+    set consumedSuggestions(val) { consumedSuggestions = val; },
+
+    get consumedSuggestions() { return consumedSuggestions; },
+    set consumedSuggestions(val) { consumedSuggestions = val; }
   };
 
 })();
